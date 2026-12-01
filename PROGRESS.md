@@ -203,3 +203,49 @@ Dizüstü bilgisayarın kapağı kapatılırsa/pil biterse eğitim durur; yenide
   `.venv\Scripts\python.exe scripts\run_overnight.py` biten modelleri atlayıp yarıda kalanı sürdürür.
 
 **Sonraki adım:** Faz 4 (gece eğitimi bitince otomatik ya da sabah elle).
+
+## Faz 4 — Gece eğitimi sonuçları ve sonuç tablosu (2026-12-02 02:55 – 03:05)
+
+**Gece çalışması:** 01:28 – 02:54 (toplam 1 sa 26 dk). **5/5 model tamamlandı**, hepsi erken durdurmayla durdu;
+hiçbir logda hata izi yok; her modelin 681 test tahmini mevcut. Ayrıntı: `results/training_status.md`.
+
+| Model | Epoch (tamamlanan/bütçe) | En iyi epoch | En iyi doğrulama skoru |
+|---|---|---|---|
+| YOLOv8s-seg | 53/100 | 33 | maske mAP50-95 0.4926 |
+| YOLO11s-seg | 70/100 | 50 | maske mAP50-95 0.4953 |
+| YOLO26s-seg | 55/100 | 35 | maske mAP50-95 0.5124 |
+| U-Net+EfficientNet-B0 | 22/80 | 7 | Dice 0.8162 |
+| U-Net+ResNet-50 | 33/80 | 18 | Dice 0.7920 |
+
+**Yapılanlar**
+- `scripts/summarize_results.py` → `results/training_status.md` (durum + tutarlılık kontrolü),
+  `results/results_table_extended.md` (tümörlü/tüm kesit Dice, boş kesit FP oranı, hasta 3B Dice, hız, parametre,
+  GFLOPs; en iyiler kalın), `results/figures/training_curves.png`. `common/figstyle.py`: tüm figürlerde model başına
+  sabit renk (renk körlüğü için doğrulanmış palet) ve ortak stil.
+- **Tutarlılık:** `metrics_summary.csv` per_slice/per_patient dosyalarından yeniden hesaplandı; `results_table.md` ve
+  `efficiency.csv` ile 5 model × 9 kontrol — **hepsi geçti**. Yeniden çalıştırma gerekmedi.
+
+**Şüpheli / dikkat çeken sonuçlar**
+1. **U-Net+ResNet-50, hasta TCGA_DU_7306_19930512:** 3B Dice **0.19** (diğer modeller 0.71–0.80). 13 tümörlü kesitin
+   8'inde boş tahmin, büyük tümörde (GT 2600 px) bile en fazla 1100 px tahmin. Bu tek hasta ResNet-50'nin hasta
+   bazlı ortalamasını 0.83'e çekiyor (medyan 0.87, diğerleriyle aynı düzeyde). Kod hatası bulgusu yok (diğer
+   modeller aynı hastada makul); model başarısızlığı olarak hata analizinde incelenecek.
+2. **U-Net doğrulama Dice'ı epoch'tan epoch'a çok oynak** (EffB0 0.69–0.82, ResNet-50 0.59–0.79). En iyi epoch
+   erken (EffB0: 7) geldiği ve sabır 15 olduğu için U-Net'ler 22/33 epoch'ta durdu; kosinüs takvimi 80 epoch'a göre
+   kurulu olduğundan öğrenme oranı durduğunda hâlâ 2.5e-4 / 2.0e-4 idi (azalma fazı hiç yaşanmadı). U-Net'ler
+   muhtemelen eksik eğitildi; protokol sabit olduğundan yeniden eğitim yapılmadı. Raporda sınırlılık olarak
+   belirtilecek. Olası iyileştirme (ekip kararı gerektirir): erken durdurmayı kosinüs süresiyle uyumlu hale getirmek
+   ya da en iyi checkpoint'i hareketli ortalamaya göre seçmek.
+3. **YOLO ilk epoch kararsızlığı:** YOLO11s-seg epoch 2–3'te doğrulama maske mAP50-95 ≈ 0.00'a düştü, YOLOv8s-seg'in
+   doğrulama seg kaybı epoch 6'da 12.1'e sıçradı; ikisi de birkaç epoch içinde toparlandı (ısınma fazı + optimizer
+   `auto` = AdamW lr≈0.002). Nihai sonuçları etkilemiyor.
+4. **Boş YOLO tahmini:** tümörlü kesitlerde tahmini boş kalan oran YOLO11s-seg'de en yüksek (33/240, %13.8;
+   diğerleri 19–24). Boş kalan kesitlerin medyan GT alanı küçük (157–376 px) → küçük tümör hatası. YOLO11s'in
+   tümörlü kesit Dice'ını düşüren ana etken bu (ama hasta 3B Dice'ta en iyi: 0.8585).
+5. **Hız:** tüm modeller 7.4–9.3 ms/görüntü; ResNet-50 (21.4 GFLOPs) EffB0'dan (6.0 GFLOPs) hızlı. batch=1'de
+   süre hesaplama değil çekirdek çağrısı/aktarım/son işleme yükü tarafından belirleniyor; EfficientNet'in
+   derinlemesine (depthwise) konvolüsyonları GPU'da FLOP başına yavaştır. Mantıksız değil; raporda yorumlanacak.
+6. Aşırı yüksek Dice yok (hiçbir tümörlü kesit > 0.99 değil); test Dice'ı doğrulamadan düşük (EffB0 0.759 vs 0.816) —
+   test kümesindeki tümörlerin daha küçük olmasıyla (Faz 1 notu) uyumlu.
+
+**Sonraki adım:** Faz 5 — görsel karşılaştırma ve hata analizi.
