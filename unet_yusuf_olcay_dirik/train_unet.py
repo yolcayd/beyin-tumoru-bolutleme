@@ -40,6 +40,20 @@ def build_model(model_id: str, pretrained: bool = True) -> torch.nn.Module:
                     in_channels=3, classes=1)
 
 
+def safe_save(obj, path: Path, tries: int = 5) -> None:
+    """Geçici dosyaya yazıp atomik olarak değiştirir; dosya kilidi (ör. OneDrive/antivirüs) olursa yeniden dener."""
+    tmp = path.with_suffix(path.suffix + ".tmp")
+    for i in range(tries):
+        try:
+            torch.save(obj, tmp)
+            tmp.replace(path)
+            return
+        except OSError as e:
+            print(f"[uyarı] kaydetme denemesi {i + 1}/{tries} başarısız ({path.name}): {e}", flush=True)
+            time.sleep(5 * (i + 1))
+    raise OSError(f"{path} kaydedilemedi")
+
+
 class DiceBCELoss(torch.nn.Module):
     def __init__(self):
         super().__init__()
@@ -117,7 +131,7 @@ def main() -> None:
         start_epoch, best, bad_epochs = ck["epoch"] + 1, ck["best"], ck["bad_epochs"]
         history, prev_time = ck["history"], ck.get("train_time_sec", 0.0)
         epochs = ck.get("epochs", epochs)
-        torch.set_rng_state(ck["torch_rng"])
+        torch.set_rng_state(ck["torch_rng"].cpu().to(torch.uint8))
         np.random.set_state(ck["np_rng"])
         print(f"[resume] epoch {start_epoch}'den devam (en iyi {best:.4f})")
 
@@ -130,6 +144,7 @@ def main() -> None:
         model.train()
         te = time.time()
         run_loss, n = 0.0, 0
+        iter_times, tb = [], time.time()
         for x, y, _ in train_dl:
             x, y = x.to(device, non_blocking=True), y.to(device, non_blocking=True)
             opt.zero_grad(set_to_none=True)
@@ -141,19 +156,25 @@ def main() -> None:
             scaler.update()
             run_loss += loss.item() * len(x)
             n += len(x)
+            iter_times.append(time.time() - tb)
+            tb = time.time()
+        train_sec = time.time() - te
         lr = opt.param_groups[0]["lr"]
         sched.step()
+        tv = time.time()
         v = validate(model, val_dl, device, loss_fn, use_amp)
-        row = dict(epoch=epoch, train_loss=run_loss / max(n, 1), lr=lr, epoch_time_sec=time.time() - te, **v)
+        row = dict(epoch=epoch, train_loss=run_loss / max(n, 1), lr=lr, epoch_time_sec=time.time() - te,
+                   train_sec=train_sec, val_sec=time.time() - tv, n_iters=len(iter_times),
+                   iter_median_sec=float(np.median(iter_times[2:] if len(iter_times) > 4 else iter_times)), **v)
         history.append(row)
         improved = v["val_dice_tumor"] > best
         if improved:
             best, bad_epochs = v["val_dice_tumor"], 0
-            torch.save(dict(model=model.state_dict(), epoch=epoch, val_dice_tumor=best, model_id=args.model), best_path)
+            safe_save(dict(model=model.state_dict(), epoch=epoch, val_dice_tumor=best, model_id=args.model), best_path)
         else:
             bad_epochs += 1
         elapsed = prev_time + time.time() - t0
-        torch.save(dict(model=model.state_dict(), optimizer=opt.state_dict(), scheduler=sched.state_dict(),
+        safe_save(dict(model=model.state_dict(), optimizer=opt.state_dict(), scheduler=sched.state_dict(),
                         scaler=scaler.state_dict(), epoch=epoch, best=best, bad_epochs=bad_epochs, history=history,
                         epochs=epochs, train_time_sec=elapsed, torch_rng=torch.get_rng_state(),
                         np_rng=np.random.get_state()), last_path)

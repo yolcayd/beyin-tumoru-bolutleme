@@ -13,6 +13,25 @@ ROOT = Path(__file__).resolve().parents[1]
 MODEL_IDS = ["yolo11s_seg", "yolov8s_seg", "yolo26s_seg", "unet_effb0", "unet_resnet50"]
 
 
+ULTRALYTICS_CONFIG_DIR = ROOT / ".ultralytics"
+
+
+def setup_ultralytics() -> None:
+    """Ultralytics ayarlarını bu projeye izole eder (ultralytics import edilmeden ÖNCE çağrılmalı).
+
+    Kullanıcının global ayarları başka bir projeyi gösterebilir (runs_dir/datasets_dir); bu nedenle
+    YOLO_CONFIG_DIR proje içindeki .ultralytics/ klasörüne yönlendirilir ve dizinler projeye sabitlenir.
+    Analitik gönderimi (sync) kapatılır."""
+    os.environ["YOLO_CONFIG_DIR"] = str(ULTRALYTICS_CONFIG_DIR)
+    ULTRALYTICS_CONFIG_DIR.mkdir(parents=True, exist_ok=True)
+    from ultralytics import settings
+
+    want = dict(datasets_dir=str(ROOT / "data"), weights_dir=str(ROOT / "runs" / "pretrained"),
+                runs_dir=str(ROOT / "runs"), sync=False)
+    if any(settings.get(k) != v for k, v in want.items()):
+        settings.update(want)
+
+
 def load_yaml(path: str | Path) -> dict:
     path = Path(path)
     if not path.is_absolute():

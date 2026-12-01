@@ -19,6 +19,9 @@ sys.path.insert(0, str(ROOT))
 
 from common.data import read_image  # noqa: E402
 from common.utils import load_protocol, slices_for_split  # noqa: E402
+from common.utils import setup_ultralytics  # noqa: E402
+
+setup_ultralytics()
 
 
 def result_to_mask(res, h: int = 256, w: int = 256) -> np.ndarray:

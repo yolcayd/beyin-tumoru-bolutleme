@@ -1,0 +1,31 @@
+# Gece egitimi butcesi (7 saat). scripts/make_budget.py tarafindan uretildi.
+generated_at: 2026-12-02 01:04
+total_budget_hours: 7.0
+estimated_total_hours: 6.8
+note: Epoch sayilari olculen epoch surelerinden hesaplandi (scripts/make_budget.py).
+  Erken durdurma (U-Net sabir 15, YOLO patience 20) gercek sureyi kisaltabilir.
+limits:
+  yolo:
+  - 25
+  - 100
+  unet:
+  - 20
+  - 80
+epochs:
+  yolo11s_seg: 100
+  unet_effb0: 80
+  yolov8s_seg: 100
+  unet_resnet50: 80
+  yolo26s_seg: 100
+est_epoch_sec:
+  yolo11s_seg: 50.3
+  unet_effb0: 28.6
+  yolov8s_seg: 44.3
+  unet_resnet50: 37.0
+  yolo26s_seg: 69.0
+est_model_hours:
+  yolo11s_seg: 1.54
+  unet_effb0: 0.7
+  yolov8s_seg: 1.35
+  unet_resnet50: 0.9
+  yolo26s_seg: 2.11

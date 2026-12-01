@@ -115,3 +115,74 @@ optimizer `auto` (bu veri boyutunda AdamW lr≈0.002). Bunlar YOLO'nun standart 
 **Not:** CARLA süreçleri ~00:51'de sonlandı (GPU %0, 0 MiB). Faz 3'teki ölçümden önce tekrar kontrol edilecek.
 
 **Sonraki adım:** Faz 3 — evaluate, benchmark, viz, smoke test, bütçe, run_overnight.
+
+## Faz 3 — Ortak değerlendirme, hız ölçümü, duman testi, gece eğitimi (2026-12-02 00:53 – 01:30)
+
+**Yapılanlar**
+- `common/metrics.py` (Dice, IoU, Precision, Recall, HD95 — `distance_transform_edt` ile yüzey mesafeleri,
+  MedPy tarzı max(p95(A→B), p95(B→A))), boş maske kuralları modül başında belgelendi. `tests/` → **15/15 geçti**.
+- `common/evaluate.py`: `results/per_slice/<model>.csv`, `results/per_patient/<model>.csv` (3B Dice),
+  `results/metrics_summary.csv` (model_id'ye göre satır günceller; tümörlü kesit ort±std, tüm kesitler,
+  hasta 3B Dice, boş kesitlerde FP oranı, tahmini boş kalan tümörlü kesit sayısı, ek olarak mikro Dice).
+- `common/benchmark.py`: parametre (M), GFLOPs (U-Net: thop, YOLO: ultralytics get_flops; 2×MAC), ms/görüntü
+  (batch=1, 20 ısınma, 681 test kesiti, bellekteki uint8 görüntü → CPU'da ikili maske, FP32, CUDA synchronize)
+  → `results/efficiency.csv` (donanım bilgisiyle).
+- `common/viz.py` (FLAIR + GT konturu yeşil + tahmin kırmızı), `scripts/pipeline.py` (ortak adım çalıştırıcı),
+  `scripts/smoke_test.py`, `scripts/make_budget.py`, `scripts/run_overnight.py`, `scripts/launch_overnight.py`.
+- **Duman testi (5 model, fraction 0.05, 1 epoch): 5/5 geçti** (YOLO26s-seg ağırlığı ultralytics 8.4.224 ile
+  sorunsuz yüklendi). Ayrıntı: `logs/smoke/smoke_report.csv`.
+
+| Model | Tahmini tam epoch (s) | Medyan iterasyon (s) | Parametre (M) | GFLOPs (256²) | ms/görüntü (smoke) |
+|---|---|---|---|---|---|
+| yolo11s_seg | 50.3 | 0.091 | 10.08 | 5.29 | 12.1 |
+| unet_effb0 | 28.6 | 0.130 | 6.25 | 6.02 | 12.2 |
+| yolov8s_seg | 44.3 | 0.091 | 11.79 | – | 9.6–10.0 |
+| unet_resnet50 | 37.0 | 0.191 | 32.52 | – | 8.9 |
+| yolo26s_seg | 69.0 | 0.191 | 11.43 | – | 11.9–12.3 |
+
+  (YOLO tahminleri ilk epoch'un doğrulama süresini (~25–31 s, eğitilmemiş modelde çok sayıda aday kutu) içerdiği
+  için muhtemelen kötümserdir.) → `configs/epoch_time_estimates.yaml`.
+- **Bütçe (`configs/train_budget.yaml`)**: 5 modelin hepsi üst sınırda sığıyor — YOLO 100 epoch, U-Net 80 epoch;
+  tahmini toplam 6.8 saat (7 saatlik bütçe; %10+%10 güvenlik payı ve model başına tahmin/evaluate/benchmark dahil).
+  Hiçbir modelin epoch'u kısılmadı.
+- `run_overnight.py --dry-run` (1 epoch, fraction 0.02): 5/5 başarılı; DONE atlama, yarıda kesilen eğitimi
+  sürdürme (YOLO ve U-Net'i 1. epoch sonunda öldürüp `--resume`) ve tamamlanmış modelin yeniden çalıştırılması
+  test edildi. Dry-run çıktıları silindi. `claude` ikilisi bulundu
+  (`...\npm\node_modules\@anthropic-ai\claude-code\bin\claude.exe`; .cmd kabuğu yerine doğrudan çağrılıyor).
+
+**KARAR (kullanıcı notu — CARLA bekleme):** Kullanıcı, epoch süresi ölçümünün ve gece eğitiminin GPU'daki CARLA işi
+bitene kadar (en fazla 90 dk) ertelenmesini istemişti. CARLA süreçleri (PID 18504/18748) ~00:51'de kendiliğinden
+sonlandı; ölçümden hemen önce (00:54) GPU %0 / 0 MiB doğrulandı, duman testi ve süre ölçümü boş GPU'da yapıldı.
+Bekleme süresi aşılmadığı için koşullu istenen "CUDA OOM'da batch'i yarıya indirip yeniden deneme" özelliği
+**eklenmedi** (talimat 90 dk dolarsa eklenmesini söylüyordu; ayrıca batch 16 ile en büyük model ~1–2 GB VRAM
+kullanıyor, 6 GB'da OOM beklenmiyor ve batch değişikliği protokolü bozardı).
+
+**ENGEL → ÇÖZÜLDÜ (önemli):** İlk dry-run'ın ikinci geçişinde iki hata çıktı:
+1. U-Net `--resume`: RNG durumu `map_location=cuda` ile GPU'ya taşınıyordu → `TypeError`. Düzeltildi (`.cpu()`).
+2. YOLO: tamamlanmış eğitimin `last.pt`'si (optimizer silinmiş) ile `resume=True` verilince ultralytics 8.4
+   "resumable değil" deyip **varsayılan ayarlarla (coco8-seg) yeni bir eğitim başlattı**. Kullanıcının global
+   Ultralytics ayarları (`%APPDATA%\Ultralytics\settings.json`) `runs_dir`/`datasets_dir` olarak CARLA projesini
+   gösterdiğinden bu istem dışı eğitim `C:\projeler\carla-v2i-yaya-uyari\runs\segment\train` ve
+   `C:\projeler\datasets\coco8-seg` altına yazdı. Bu iki klasör **tamamen bu süreç tarafından 01:11'de
+   oluşturulmuştu** (öncesinde yoktular; zaman damgalarıyla doğrulandı) ve silindi; CARLA deposunun
+   `git status`'u temiz. Kalıcı düzeltmeler:
+   - `train_yolo.py` artık checkpoint'i inceliyor: yalnızca gerçekten yarıda kalmışsa resume; tamamlanmışsa eğitimi atlıyor.
+   - `common.utils.setup_ultralytics()` + `YOLO_CONFIG_DIR=<proje>/.ultralytics`: ultralytics ayarları projeye
+     izole (datasets/weights/runs proje içinde, analitik `sync=False`). Kullanıcının global ayar dosyasına dokunulmadı.
+   - Not: ilk YOLO çalıştırmasında ultralytics çizim fontu `Arial.ttf`'yi global `%APPDATA%\Ultralytics\`
+     klasörüne indirdi (zararsız önbellek; bırakıldı).
+
+**ENGEL → ÇÖZÜLDÜ (protokol uyumu):** ultralytics, albumentations kurulu olduğunda eğitimde varsayılan olarak
+Blur, MedianBlur, ToGray, CLAHE (her biri p=0.01) uyguluyordu — protokol "başka artırma yok" diyor.
+`model.train(..., augmentations=[])` ile kapatıldı (log'da `albumentations:` satırı artık boş). Duman testi süre
+ölçümü bu düzeltmeden önce yapıldı; p=0.01'lik eklerin süreye etkisi ihmal edilebilir.
+
+**KARAR:** U-Net checkpoint'leri geçici dosyaya yazılıp atomik olarak değiştiriliyor, kilit hatasında 5 kez
+yeniden deneniyor (proje OneDrive altında; OneDrive istemcisi şu an çalışmıyor ama ileride çalışabilir).
+
+**KARAR:** `run_overnight.py` Windows'ta `SetThreadExecutionState` ile sistemin uykuya geçmesini engelliyor.
+Dizüstü bilgisayarın kapağı kapatılırsa/pil biterse eğitim durur; yeniden `python scripts/run_overnight.py`
+çalıştırılırsa kaldığı yerden devam eder.
+
+**KARAR:** Değerlendirme kuralları — Precision: tahmin boş + GT dolu → 0; Recall: GT boş + tahmin dolu → NaN
+(ortalamaya girmez; ana tablo yalnızca tümörlü kesitler olduğundan etkisi yok).

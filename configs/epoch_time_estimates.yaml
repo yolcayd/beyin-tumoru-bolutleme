@@ -1,0 +1,51 @@
+measured_at: 2026-12-02 01:03
+gpu: NVIDIA GeForce RTX 4050 Laptop GPU
+method: fraction=0.05, 1 epoch duman testi; est_epoch_sec = (tam_iterasyon * medyan_iterasyon_suresi
+  + dogrulama_suresi) * 1.1
+train_slices: 2604
+models:
+  yolo11s_seg:
+    est_epoch_sec: 50.3
+    full_train_iters: 163
+    iter_median_sec: 0.0909
+    smoke_train_sec: 23.9
+    smoke_val_sec: 30.9
+    smoke_iters: 9
+    post_train_sec: 35.8
+    startup_sec: 19.9
+  unet_effb0:
+    est_epoch_sec: 28.6
+    full_train_iters: 162
+    iter_median_sec: 0.1295
+    smoke_train_sec: 10.6
+    smoke_val_sec: 5.0
+    smoke_iters: 8
+    post_train_sec: 38.1
+    startup_sec: 11.3
+  yolov8s_seg:
+    est_epoch_sec: 44.3
+    full_train_iters: 163
+    iter_median_sec: 0.0909
+    smoke_train_sec: 13.0
+    smoke_val_sec: 25.5
+    smoke_iters: 9
+    post_train_sec: 33.9
+    startup_sec: 37.0
+  unet_resnet50:
+    est_epoch_sec: 37.0
+    full_train_iters: 162
+    iter_median_sec: 0.1906
+    smoke_train_sec: 2.2
+    smoke_val_sec: 2.7
+    smoke_iters: 8
+    post_train_sec: 47.4
+    startup_sec: 81.1
+  yolo26s_seg:
+    est_epoch_sec: 69.0
+    full_train_iters: 163
+    iter_median_sec: 0.1913
+    smoke_train_sec: 25.1
+    smoke_val_sec: 31.5
+    smoke_iters: 9
+    post_train_sec: 34.0
+    startup_sec: 32.3

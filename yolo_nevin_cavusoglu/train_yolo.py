@@ -15,7 +15,9 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
-from common.utils import load_protocol, seed_everything, write_json  # noqa: E402
+from common.utils import load_protocol, seed_everything, setup_ultralytics, write_json  # noqa: E402
+
+setup_ultralytics()  # ultralytics ayarlarını projeye izole et (global ayarlar başka projeyi gösterebilir)
 
 YOLO_MODELS = ("yolo11s_seg", "yolov8s_seg", "yolo26s_seg")
 WEIGHTS_DIR = ROOT / "runs" / "pretrained"
@@ -38,6 +40,61 @@ def load_pretrained(model_id: str):
         if got.exists() and got.resolve() != p.resolve():
             got.replace(p)
     return YOLO(str(p))
+
+
+def checkpoint_state(path: Path) -> str:
+    """'resumable' (yarıda kalmış), 'finished' (optimizer'ı silinmiş, tamamlanmış) ya da 'none'."""
+    import torch
+
+    try:
+        ck = torch.load(str(path), map_location="cpu", weights_only=False)
+    except Exception as e:  # noqa: BLE001
+        print(f"[resume] {path} okunamadı: {e}")
+        return "none"
+    if ck.get("epoch", -1) >= 0 and ck.get("optimizer") is not None:
+        return "resumable"
+    return "finished"
+
+
+def add_timing_callbacks(model, run_dir: Path) -> None:
+    """Epoch başına eğitim/doğrulama süresi ve medyan iterasyon süresi -> runs/<run>/epoch_times.csv
+    (Faz 3'te tam veri epoch süresi tahmini için)."""
+    import csv
+
+    import numpy as np
+
+    st: dict = {}
+    out = run_dir / "epoch_times.csv"
+
+    def on_epoch_start(trainer):
+        st.update(t0=time.time(), tb=time.time(), iters=[])
+
+    def on_batch_end(trainer):
+        now = time.time()
+        st["iters"].append(now - st["tb"])
+        st["tb"] = now
+
+    def on_train_epoch_end(trainer):
+        st["t_train_end"] = time.time()
+
+    def on_fit_epoch_end(trainer):
+        it = st.get("iters", [])
+        core = it[2:] if len(it) > 4 else it
+        row = dict(epoch=int(trainer.epoch) + 1, train_sec=round(st["t_train_end"] - st["t0"], 3),
+                   val_sec=round(time.time() - st["t_train_end"], 3), n_iters=len(it),
+                   iter_median_sec=round(float(np.median(core)) if core else float("nan"), 4))
+        new = not out.exists()
+        out.parent.mkdir(parents=True, exist_ok=True)
+        with open(out, "a", newline="", encoding="utf-8") as f:
+            w = csv.DictWriter(f, fieldnames=list(row))
+            if new:
+                w.writeheader()
+            w.writerow(row)
+
+    model.add_callback("on_train_epoch_start", on_epoch_start)
+    model.add_callback("on_train_batch_end", on_batch_end)
+    model.add_callback("on_train_epoch_end", on_train_epoch_end)
+    model.add_callback("on_fit_epoch_end", on_fit_epoch_end)
 
 
 def summarize_run(run_dir: Path, t_sec: float | None, args_dict: dict) -> dict:
@@ -101,15 +158,20 @@ def main() -> None:
     t0 = time.time()
     last = run_dir / "weights" / "last.pt"
     resumed = False
-    if args.resume and last.exists():
+    state = checkpoint_state(last) if (args.resume and last.exists()) else "none"
+    if state == "resumable":
         print(f"[resume] {last}")
         resumed = True
-        try:
-            YOLO(str(last)).train(resume=True)
-        except AssertionError as e:  # ör. "training to N epochs is finished"
-            print(f"[resume] devam edilemedi: {e}")
+        YOLO(str(last)).train(resume=True)
+    elif state == "finished" and (run_dir / "weights" / "best.pt").exists():
+        # Bitmiş eğitimin last.pt'si optimizer'sız (stripped) olur; ultralytics bu durumda resume yerine
+        # VARSAYILAN ayarlarla yeni eğitim başlatır. Bu yüzden eğitimi atlıyoruz.
+        print(f"[resume] {last} tamamlanmış bir eğitime ait; eğitim atlanıyor.")
+        resumed = True
     else:
         model = load_pretrained(args.model)
+        (run_dir / "epoch_times.csv").unlink(missing_ok=True)
+        add_timing_callbacks(model, run_dir)
         aug = proto["augmentation"]["yolo"]
         model.train(
             data=str(ROOT / "data" / "yolo" / "lgg_seg.yaml"),
@@ -131,9 +193,12 @@ def main() -> None:
             close_mosaic=0,
             plots=True,
             verbose=True,
+            augmentations=[],  # ultralytics'in varsayılan albumentations eklerini (Blur, CLAHE, ...) kapat
             **aug,
         )
     dt = time.time() - t0
+    if state == "finished":
+        dt = 0.0
     info = summarize_run(run_dir, dt, dict(model_id=args.model, run_name=run_name, epochs=epochs, batch=batch,
                                            fraction=args.fraction, device=args.device, seed=seed, resumed=resumed,
                                            weights=proto["models"][args.model]["weights"]))

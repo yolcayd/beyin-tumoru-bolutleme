@@ -19,3 +19,6 @@ Thumbs.db
 yolo*.pt
 # Gözetimsiz çalışma planı (depoya girmez)
 FAZLAR.md
+.ultralytics/
+weights/
+datasets/
