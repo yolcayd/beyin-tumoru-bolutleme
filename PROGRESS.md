@@ -1,6 +1,6 @@
 # PROGRESS — İlerleme günlüğü
 
-## Faz 0 — Ortam kurulumu (2026-12-02 00:31 – 00:50)
+## Faz 0 — Ortam kurulumu (2026-12-02 00:31 – 00:42)
 
 **Yapılanlar**
 - Ortam tespiti: Windows 11 Pro (10.0.26200), i7-12650H (16 mantıksal çekirdek), 15.7 GB RAM,
@@ -32,7 +32,7 @@ eşitlenebilir; eğitim sırasında dosya kilidi sorunları görülürse OneDriv
 **KARAR:** Git global kimliği tanımlı değildi; yalnızca bu depo için yerel `user.name="Yusuf Olcay Dirik"` ve
 kullanıcının e-postası ayarlandı (global ayarlara dokunulmadı). `core.autocrlf=false` (yerel).
 
-## Faz 1 — Veri hazırlığı ve hasta bazlı ayrım (2026-12-02 00:50 – 01:00)
+## Faz 1 — Veri hazırlığı ve hasta bazlı ayrım (2026-12-02 00:42 – 00:44)
 
 **Yapılanlar**
 - `scripts/download_data.py`: yerel kopya → zip → kagglehub sırasıyla veri hazırlar.
@@ -63,3 +63,55 @@ yöntemiyle dağıtıldı, katman içinde `numpy.default_rng(42)` ile karıştı
 **Not:** Test kümesinde ortalama tümör alanı (1653 px) eğitimden (1967 px) biraz küçük; raporda belirtilmeli.
 
 **Sonraki adım:** Faz 2 — YOLO dönüşümü ve U-Net veri hattı.
+
+## Faz 2 — YOLO veri dönüşümü (Nevin) + U-Net veri hattı (Yusuf) (2026-12-02 00:44 – 00:53)
+
+**A) YOLO — Nevin Çavuşoğlu**
+- `convert_masks_to_yolo.py` → `data/yolo/{images,labels}/{train,val,test}` (PNG, dosyada RGB kanal sırası
+  pre/FLAIR/post; ultralytics BGR okuyup RGB'ye çevirdiğinden modele U-Net ile aynı kanal sırası gider).
+  Her bağlı bileşen ayrı örnek (`RETR_EXTERNAL`, `CHAIN_APPROX_NONE`), sınıf 0 = tumor. Ortalama ~1.14 örnek/kesit.
+- 3'ten az noktalı kontur: **23** (1–2 piksellik bileşen). Atılmadı; piksel kutusunu çevreleyen dikdörtgen
+  poligonla yazıldı ve `data/yolo/small_contours_log.csv`'ye loglandı.
+- **Etiket doğruluğu** (poligon → maske Dice, tümörlü kesitler) `results/yolo_label_fidelity.csv`:
+
+| Küme | Tümörlü kesit | Ortalama Dice | Min Dice |
+|---|---|---|---|
+| Eğitim | 908 | 0.99993 | 0.9887 |
+| Doğrulama | 225 | 0.99996 | 0.9927 |
+| Test | 240 | 0.99961 | 0.9577 |
+
+  (Kayıp yalnızca maskelerdeki deliklerden kaynaklanıyor; dış kontur delikleri doldurur.) 0.97 eşiğinin üstünde.
+- `data/yolo/lgg_seg.yaml`, `train_yolo.py` (protokoldeki artırma parametreleri birebir, imgsz=256, seed=42,
+  patience=20, `cache=ram`, `--resume`), `predict_yolo.py` (conf≥0.25, retina_masks, OR birleşimi).
+- Ön eğitimli ağırlıklar `runs/pretrained/` altına indiriliyor.
+
+**B) U-Net — Yusuf Olcay Dirik**
+- `common/transforms.py` (albumentations: HorizontalFlip p=0.5 + Rotate ±15° p=1, maske en yakın komşu,
+  kenar dolgusu 0; ImageNet normalizasyonu), `dataset.py` (bellek önbellekli), `train_unet.py`
+  (Dice+BCE, AdamW, cosine, AMP, best/last.pth, erken durdurma 15, `--resume`), `predict_unet.py`.
+- `common/metrics.py` ve `tests/test_metrics.py` U-Net doğrulama Dice'ı için bu fazda yazıldı (Faz 3.1);
+  `tests/test_transforms.py` eklendi. **pytest: 15/15 geçti.**
+
+**C) Uçtan uca kısa test (fraction 0.05, 1 epoch)** — her ikisi de başarılı, 681 test PNG'si (256×256, {0,255}):
+
+| Model | 1 epoch (%5 eğitim = 130 kesit + 644 doğrulama) | Toplam süreç | Tahmin (681 kesit) |
+|---|---|---|---|
+| unet_effb0 | 16.4 s | 40 s | ~7 s |
+| yolo11s_seg | 85 s (önbellek, AMP kontrolü, doğrulama dahil) | 89 s | 18 s |
+
+Bu süreler GPU başka bir işle (CARLA) paylaşılırken ölçüldü; gerçek epoch süresi tahmini Faz 3'te yapılacak.
+Test çıktıları silindi.
+
+**KARAR:** YOLO'da `cache="ram"` kullanıldı. Ultralytics bunun tam determinizmi bozabileceği uyarısını veriyor;
+fakat proje OneDrive klasöründe ve ultralytics "yavaş görüntü erişimi" (≈20 MB/s) uyardı. Tek seed'li deneyde
+GPU kaynaklı nondeterminizm zaten var; hız kazancı tercih edildi.
+
+**KARAR:** Rotate p=1.0 (her görüntü U(−15°,15°) döner) — YOLO'nun `degrees=15` davranışıyla aynı. Fark:
+YOLO döndürmede boşalan kenarı gri (114) ile doldurur, U-Net 0 ile; ultralytics içinde değiştirilemediği için
+raporda belirtilecek. Ayrıca YOLO maske kaybını 64×64'e (mask_ratio=4) indirgenmiş maskelerle hesaplar ve
+`best.pt`'yi doğrulama Dice yerine kendi fitness'ına (0.1·mAP50 + 0.9·mAP50-95, kutu+maske) göre seçer;
+optimizer `auto` (bu veri boyutunda AdamW lr≈0.002). Bunlar YOLO'nun standart tarifidir, raporda belirtilmeli.
+
+**Not:** CARLA süreçleri ~00:51'de sonlandı (GPU %0, 0 MiB). Faz 3'teki ölçümden önce tekrar kontrol edilecek.
+
+**Sonraki adım:** Faz 3 — evaluate, benchmark, viz, smoke test, bütçe, run_overnight.
