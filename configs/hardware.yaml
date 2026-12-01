@@ -1,0 +1,17 @@
+# Faz 0'da otomatik tespit edildi
+os: Windows 11 (10.0.26200)
+cpu: 12th Gen Intel(R) Core(TM) i7-12650H
+cpu_logical_cores: 16
+ram_gb: 15.7
+python: 3.12.10
+torch: 2.11.0+cu128
+cuda_available: true
+cuda_version: '12.8'
+cudnn: 91900
+mps_available: false
+ultralytics: 8.4.224
+segmentation_models_pytorch: 0.6.0
+gpu: NVIDIA GeForce RTX 4050 Laptop GPU
+gpu_vram_gb: 6.0
+nvidia_driver: '610.74'
+device: cuda

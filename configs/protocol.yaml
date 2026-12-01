@@ -1,0 +1,82 @@
+# Sabit deney protokolü (CLAUDE.md ile birebir). Değiştirmeden önce ekibe sorun.
+seed: 42
+
+data:
+  source: mateuszbuda/lgg-mri-segmentation
+  subdir: kaggle_3m
+  raw_dir: data/raw/kaggle_3m
+  index_csv: data/index.csv
+  expected_patients: 110
+  expected_slices: 3929
+  image_size: 256
+  channels: 3            # pre-contrast, FLAIR, post-contrast
+  flair_channel: 1
+
+split:
+  csv: splits/split.csv
+  ratios: {train: 0.70, val: 0.15, test: 0.15}
+  stratify: tumor_slice_ratio_tertiles
+  seed: 42
+
+augmentation:            # yalnızca eğitim kümesinde, iki model için aynı
+  hflip_p: 0.5
+  rotate_deg: 15
+  yolo:
+    fliplr: 0.5
+    flipud: 0.0
+    degrees: 15
+    mosaic: 0.0
+    mixup: 0.0
+    copy_paste: 0.0
+    hsv_h: 0.0
+    hsv_s: 0.0
+    hsv_v: 0.0
+    translate: 0.0
+    scale: 0.0
+    shear: 0.0
+    perspective: 0.0
+
+normalization:
+  unet: {mean: [0.485, 0.456, 0.406], std: [0.229, 0.224, 0.225]}   # ImageNet
+  yolo: divide_by_255   # ultralytics kendi içinde
+
+thresholds:
+  unet_sigmoid: 0.5
+  yolo_conf: 0.25
+  yolo_retina_masks: true
+  yolo_merge: union      # tüm örnek maskeleri OR
+
+training:
+  unet:
+    loss: dice_plus_bce  # eşit ağırlık
+    optimizer: adamw
+    lr: 3.0e-4
+    weight_decay: 1.0e-4
+    scheduler: cosine
+    batch: 16
+    early_stopping_patience: 15
+    select_metric: val_dice_tumor_slices
+  yolo:
+    imgsz: 256
+    batch: 16
+    patience: 20
+    weights_used: best.pt
+  epochs_from: configs/train_budget.yaml
+
+models:
+  yolo11s_seg:   {family: yolo, owner: Nevin Cavusoglu, weights: yolo11s-seg.pt, display: YOLO11s-seg, main: true}
+  yolov8s_seg:   {family: yolo, owner: Nevin Cavusoglu, weights: yolov8s-seg.pt, display: YOLOv8s-seg, main: false}
+  yolo26s_seg:   {family: yolo, owner: Nevin Cavusoglu, weights: yolo26s-seg.pt, display: YOLO26s-seg, main: false}
+  unet_effb0:    {family: unet, owner: Yusuf Olcay Dirik, encoder: efficientnet-b0, encoder_weights: imagenet, display: U-Net+EfficientNet-B0, main: true}
+  unet_resnet50: {family: unet, owner: Yusuf Olcay Dirik, encoder: resnet50, encoder_weights: imagenet, display: U-Net+ResNet-50, main: false}
+
+benchmark:
+  batch: 1
+  warmup: 20
+  input_size: 256
+
+paths:
+  predictions: predictions
+  runs: runs
+  results: results
+  logs: logs

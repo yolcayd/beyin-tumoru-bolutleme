@@ -1,0 +1,21 @@
+# Veri ve büyük çıktılar
+data/
+runs/*
+!runs/.gitkeep
+predictions/*
+!predictions/.gitkeep
+logs/*
+!logs/.gitkeep
+.venv/
+*.pt
+*.pth
+*.onnx
+__pycache__/
+*.pyc
+.pytest_cache/
+.DS_Store
+Thumbs.db
+# Ultralytics varsayılan çıktı klasörleri
+yolo*.pt
+# Gözetimsiz çalışma planı (depoya girmez)
+FAZLAR.md
