@@ -31,3 +31,35 @@ eşitlenebilir; eğitim sırasında dosya kilidi sorunları görülürse OneDriv
 
 **KARAR:** Git global kimliği tanımlı değildi; yalnızca bu depo için yerel `user.name="Yusuf Olcay Dirik"` ve
 kullanıcının e-postası ayarlandı (global ayarlara dokunulmadı). `core.autocrlf=false` (yerel).
+
+## Faz 1 — Veri hazırlığı ve hasta bazlı ayrım (2026-12-02 00:50 – 01:00)
+
+**Yapılanlar**
+- `scripts/download_data.py`: yerel kopya → zip → kagglehub sırasıyla veri hazırlar.
+  Veri zaten `data/raw/archive/` altına açılmıştı (iki kopya: `archive/kaggle_3m` ve iç içe
+  `archive/lgg-mri-segmentation/kaggle_3m`). Üst düzeydeki kopya `data/raw/kaggle_3m`'ye **taşındı**.
+- Doğrulama: **110 hasta, 3929 kesit**, hepsinin `_mask.tif` eşi var, görüntüler 256×256×3, maskeler 256×256 ve
+  {0,255}; sapma yok. Tümörlü kesit: 1373 (%34.9).
+- `common/data.py` → `data/index.csv` (slice_id = dosya adının uzantısız hali, ör. `TCGA_CS_4941_19960909_12`).
+- `scripts/make_split.py` → `splits/split.csv`. Hasta sızıntısı yok (assert).
+
+| Küme | Hasta | Kesit | Tümörlü kesit oranı |
+|---|---|---|---|
+| Eğitim | 77 | 2604 | 0.349 |
+| Doğrulama | 16 | 644 | 0.349 |
+| Test | 17 | 681 | 0.352 |
+
+- `scripts/eda.py` → `results/data_summary.csv`, `results/figures/eda_example_slices.png`,
+  `eda_tumor_area_hist.png`, `eda_patient_tumor_ratio.png` (300 dpi, Türkçe).
+
+**KARAR:** Ayrım sayıları: 110 × 0.70 = 77 eğitim; kalan 33 hastanın 17'si test, 16'sı doğrulama (16.5 tam
+bölünmediği için fazlalık teste verildi — test istatistiği biraz daha sağlam olsun). Katmanlar: hasta bazlı
+tümörlü kesit oranının rank tabanlı üçlükleri (37/37/36 hasta); her katmana val/test payı en büyük kalan
+yöntemiyle dağıtıldı, katman içinde `numpy.default_rng(42)` ile karıştırıldı.
+
+**KARAR:** Arşivdeki iç içe ikinci kopya (`data/raw/archive/lgg-mri-segmentation/`) kullanılmıyor; silinmedi
+(kullanıcı dosyası, ~1 GB, OneDrive'da yer kaplıyor — istenirse elle silinebilir).
+
+**Not:** Test kümesinde ortalama tümör alanı (1653 px) eğitimden (1967 px) biraz küçük; raporda belirtilmeli.
+
+**Sonraki adım:** Faz 2 — YOLO dönüşümü ve U-Net veri hattı.

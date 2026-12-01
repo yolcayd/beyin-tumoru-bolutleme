@@ -1,0 +1,5 @@
+split,n_patients,n_slices,n_tumor_slices,tumor_slice_ratio,tumor_area_mean_px,tumor_area_std_px,tumor_area_median_px,tumor_area_min_px,tumor_area_max_px,tumor_area_mean_pct
+train,77,2604,908,0.3487,1967.0,1582.8,1526.0,7,7929,3.001
+val,16,644,225,0.3494,2084.5,1590.2,1619.0,98,7524,3.181
+test,17,681,240,0.3524,1653.2,1204.1,1422.0,26,5402,2.523
+all,110,3929,1373,0.3495,1931.4,1529.6,1529.0,7,7929,2.947
