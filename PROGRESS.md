@@ -186,3 +186,20 @@ Dizüstü bilgisayarın kapağı kapatılırsa/pil biterse eğitim durur; yenide
 
 **KARAR:** Değerlendirme kuralları — Precision: tahmin boş + GT dolu → 0; Recall: GT boş + tahmin dolu → NaN
 (ortalamaya girmez; ana tablo yalnızca tümörlü kesitler olduğundan etkisi yok).
+
+### Gece eğitimi başlatıldı
+
+- **Başlangıç:** 2026-12-02 01:28:13 — `scripts/launch_overnight.py` ile bağımsız (DETACHED_PROCESS +
+  CREATE_BREAKAWAY_FROM_JOB) süreç. **PID 29036** (asıl Python süreci; venv başlatıcısı PID 20948).
+  Çıktı: `logs/overnight.log`, durum: `logs/overnight_status.md`, adım logları: `logs/<model_id>_<adım>.log`.
+- **Doğrulama (01:31):** yolo11s_seg 10 epoch tamamladı; kararlı durumda ~14 s/epoch (11 s eğitim + 2.7 s
+  doğrulama), GPU %77, 1.3 GB VRAM. Doğrulama metrikleri yükseliyor. Log'da `albumentations:` satırı boş
+  (protokol dışı artırma yok).
+- **Tahmini bitiş:** Bütçe tahmini (kötümser) 6.8 saat → en geç ~08:15. Gerçek hızlara göre (YOLO ~13–25 s/epoch,
+  U-Net ~24–34 s/epoch) beş modelin bitişi **~04:30** civarı beklenir; erken durdurma daha da kısaltabilir.
+  Ardından `run_overnight.py`, `claude -p "... Faz 4, Faz 5 ve Faz 6 ..." --permission-mode auto` komutunu
+  çalıştırıp çıktısını `logs/claude_faz4_6.log`'a yazacak.
+- **Kullanıcıya not:** Bilgisayar prize takılı ve kapağı açık kalmalı. Süreç durursa
+  `.venv\Scripts\python.exe scripts\run_overnight.py` biten modelleri atlayıp yarıda kalanı sürdürür.
+
+**Sonraki adım:** Faz 4 (gece eğitimi bitince otomatik ya da sabah elle).
