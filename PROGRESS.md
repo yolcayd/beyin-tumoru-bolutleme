@@ -452,3 +452,45 @@ kapalıyken tekrarlanması önerilir (raporda sınırlılık olarak yazılacak).
 - **YOLO'ya dokunulmadı.** Sınırlılık olarak raporda kalıyor: YOLO en iyi checkpoint'i ultralytics fitness'ına
   (ağırlıklı mAP) göre, U-Net doğrulama Dice'ına göre seçiyor; YOLO patience 20, U-Net v2 kuralı farklı.
 - Doğrulama: `should_stop` 6 senaryoda kontrol edildi; CPU'da 2 epoch'luk küçük eğitim sorunsuz (final_lr=0).
+- Yürütme: ilk başlatma 10:03:14'te düştü — benim `train_budget.yaml` notuma eklediğim "U-Net:" ifadesi YAML'ı
+  bozmuştu (CPU denemesi `--epochs` verdiği için yakalanmadı). Not düzeltildi (`make_budget.py` dahil),
+  `yaml.safe_load` ile doğrulandı, 10:03:48'de yeniden başlatıldı.
+
+## U-Net v2 sonuçları — 2026-12-02 11:40
+
+**Eğitim:**
+- `unet_effb0`: 10:03:48–10:37:28, 61/80 epoch'ta erken durdu (en iyi epoch 31, doğr. Dice 0.8124), 31.4 s/epoch.
+  Son LR başlangıcın %13'ü.
+- `unet_resnet50`: 10:37:29'da başladı; **11:10:38'de 50. epoch'tan sonra dışarıdan sonlandırıldı** (çıkış kodu −1).
+  Neden: aynı makinedeki CARLA projesinin Claude oturumu kullanıcının bir cevabını yanlış yorumlayıp süreci kapattı ve
+  GPU'da `run_noise.py` başlattı (o oturum bunu teyit etti, bir daha süreçlerimize dokunmayacağını bildirdi).
+  `last.pth` CPU'da kontrol edildi (epoch 50, sonlu olmayan tensör yok), GPU boşalınca 11:19:33'te `--resume` ile
+  51. epoch'tan sürdürüldü; 73/80 epoch'ta erken durdu (en iyi 43, doğr. Dice 0.8003), toplam 47.1 dk. Son LR %2.
+  Sınırlılık: resume model/optimizer/takvim/ölçekleyici/CPU-NumPy RNG'yi yükler, DataLoader karıştırma sırasını ve
+  CUDA RNG'yi yüklemez. GPU eğitimi zaten deterministik değil (aynı ayarlı v1/v2'nin 1. epoch'u bile farklı).
+- Öngörümün aksine LR sıfıra inmedi: iki model de en iyi epoch'tan 30 epoch sonra durdu (min. 40 kuralı EffB0'de
+  devreye girmedi çünkü en iyi epoch 31'di).
+
+**Test (tümörlü kesit Dice, v1 → v2):** EffB0 0.7594 → **0.7937**, ResNet-50 0.7567 → **0.7777**. Boş tahminli
+tümörlü kesit 21 → 12 ve 23 → 19. EffB0'de tümörsüz kesit FP 8 → 25 (oran 0.057). ResNet-50'nin v1'de 0.19 aldığı
+TCGA_DU_7306 hastası 0.73'e çıktı; hasta 3B Dice 0.830 → 0.854. Tam tablo `results/unet_v1_vs_v2.md`,
+figür `results/figures/unet_v1_vs_v2.png`. Tek seed; fark kesin iyileşme değil, erken kesmenin sonucu
+etkileyebildiğinin göstergesi olarak raporlandı.
+
+**İstatistik:** YOLO11s vs EffB0 hasta 3B p = 0.89 (Holm 1.00), kesit p = 0.072 (Holm 0.29). v1'de anlamlı çıkan
+ResNet-50 vs EffB0 kesit farkı (Holm 0.0002) v2'de yok (p = 0.77).
+
+**Benchmark (boş GPU, ısınma turundan sonra, 11:35–11:37):** EffB0 9.08 ± 1.30 ms, ResNet-50 7.40 ± 1.45 ms
+(log: `logs/unet_*_benchmark.log`). YOLO değerleri sabah ölçümü (9.24–12.69 ms, std ≈ 3 ms). Ölçümler arka planda
+kullanıcı uygulamaları açıkken alındı; sunumdan önce tümünün tek oturumda temiz koşulda yeniden ölçülmesi önerilir.
+
+**Üretilenler:** `summarize_results.py` (results_table, training_status, extended table, training_curves,
+unet_v1_vs_v2.md/png; tutarlılık kontrolü 45/45 geçti) ve `make_figures.py` (stats, boyut tablosu, figürler,
+error_analysis.md — v1'e özgü elle yazılmış cümleler artık veriden hesaplanıyor). `reports/ilerleme_raporu.md`
+(§3, §5, §6, yeni §6.1 v1↔v2, §7, §8, §9, §10), `reports/sunum_taslagi.md` (slayt 5–12) ve README sonuç tablosu
+güncellendi.
+
+**Depo:** GitHub uzak deposu eklendi (`origin` = `yolcayd/beyin-tumoru-bolutleme`), dal `master` → `main`.
+Kullanıcı isteğiyle CLAUDE.md kuralı "commit'ten sonra `git push origin main`" olarak değişti.
+
+**Sonraki adım:** literatür doğrulaması, temiz koşulda hız ölçümü, ek seed'ler, YOLO eşik ayarı (doğrulamada).

@@ -61,7 +61,7 @@ def main() -> None:
         total_budget_hours=BUDGET_H,
         estimated_total_hours=round(tot / 3600, 2),
         note=("Epoch sayilari olculen epoch surelerinden hesaplandi (scripts/make_budget.py). Erken durdurma "
-              "(U-Net: ilk 40 epoch yok, sonra sabir 30 [protokol v2]; YOLO patience 20) gercek sureyi kisaltabilir."),
+              "(U-Net ilk 40 epoch yok, sonra sabir 30 - protokol v2; YOLO patience 20) gercek sureyi kisaltabilir."),
         limits={"yolo": list(LIMITS["yolo"]), "unet": list(LIMITS["unet"])},
         epochs=ep,
         est_epoch_sec={m: est[m]["est_epoch_sec"] for m in est},

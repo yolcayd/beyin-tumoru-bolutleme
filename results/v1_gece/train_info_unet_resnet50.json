@@ -1,0 +1,16 @@
+{
+  "model_id": "unet_resnet50",
+  "run_name": "unet_resnet50",
+  "epochs": 80,
+  "batch": 16,
+  "fraction": 1.0,
+  "device": "cuda",
+  "seed": 42,
+  "amp": true,
+  "epochs_completed": 33,
+  "early_stopped": true,
+  "best_epoch": 18,
+  "best_val_dice_tumor": 0.7919677495956421,
+  "train_time_sec": 1172.9,
+  "sec_per_epoch": 34.9
+}

@@ -79,6 +79,7 @@ Raporlama düzeyleri (hepsi `results/` altına yazılır):
 - Veri, ağırlık (`*.pt`, `*.pth`), `runs/`, `predictions/`, `logs/`, `.venv/` git'e girmez.
 - Kod, değişken ve dosya adları İngilizce; README, rapor ve açıklamalar Türkçe.
 - Her fazın sonunda `PROGRESS.md` dosyasına tarih-saat, yapılanlar, sorunlar ve sonraki adımı yaz ve
-  `git commit` at (mesaj: `Faz N: ...`). Push etme; push'u kullanıcı yapar.
+  `git commit` at (mesaj: `Faz N: ...`). Commit'ten sonra `git push origin main`
+  (GitHub: `yolcayd/beyin-tumoru-bolutleme`; kullanıcı 2026-12-02'de istedi). Force push yapma.
 - Bir faz içinde bir şey başarısız olursa nedenini bul ve düzelt; düzeltemiyorsan PROGRESS.md'ye yaz ve devam
   edebileceğin işlere geç. Sessizce atlama, sahte/uydurma sonuç yazma.

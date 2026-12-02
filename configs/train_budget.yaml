@@ -3,7 +3,7 @@ generated_at: 2026-12-02 01:04
 total_budget_hours: 7.0
 estimated_total_hours: 6.8
 note: Epoch sayilari olculen epoch surelerinden hesaplandi (scripts/make_budget.py).
-  Erken durdurma (U-Net: ilk 40 epoch yok, sonra sabir 30 [protokol v2]; YOLO patience 20) gercek sureyi kisaltabilir.
+  Erken durdurma (U-Net ilk 40 epoch yok, sonra sabir 30 - protokol v2; YOLO patience 20) gercek sureyi kisaltabilir.
 limits:
   yolo:
   - 25

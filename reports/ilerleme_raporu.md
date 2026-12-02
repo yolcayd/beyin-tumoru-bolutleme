@@ -1,7 +1,8 @@
 # İlerleme Raporu — LGG MRI Görüntülerinde Beyin Tümörü Bölütleme: YOLO-seg ve U-Net Karşılaştırması
 
 **Ders:** Medikal Görüntüleme ve Görüntü İşleme · **Ekip:** Nevin Çavuşoğlu (YOLO), Yusuf Olcay Dirik (U-Net)
-**Tarih:** 2 Aralık 2026 · **Durum:** ilk tam deney turu tamamlandı (5 model, tek seed)
+**Tarih:** 2 Aralık 2026 · **Durum:** tam deney turu tamamlandı (5 model, tek seed; U-Net'ler protokol v2 ile
+yeniden eğitildi, bkz. §5 ve §6.1)
 
 ## 1. Amaç
 
@@ -36,7 +37,11 @@ skorlarından düşük çıkmasının bir nedenidir.
 - **Normalizasyon farkı:** U-Net ImageNet ortalama/std, YOLO kendi içinde /255. Döndürmede boşalan kenar U-Net'te 0,
   YOLO'da gri (114) ile doldurulur (ultralytics içinde değiştirilemiyor).
 - **Eğitim:** `seed=42`, batch 16. Epoch bütçesi (YOLO ≤ 100, U-Net ≤ 80) ölçülen epoch sürelerinden 7 saatlik
-  toplam bütçeye göre hesaplandı; tüm modeller erken durdurmayla bütçeden önce durdu.
+  toplam bütçeye göre hesaplandı; tüm modeller erken durdurmayla bütçeden önce durdu. Erken durdurma: YOLO
+  `patience=20`; U-Net (protokol v2) ilk 40 epoch durdurma yok, sonra sabır 30.
+- **Checkpoint seçim ölçütü farklı:** YOLO `best.pt`'yi ultralytics fitness'ına (0.1·mAP50 + 0.9·mAP50-95, kutu +
+  maske), U-Net en iyi checkpoint'i doğrulama Dice'ına (tümörlü kesitler) göre seçer. Her ailenin standart tarifi
+  korundu; bu fark bir sınırlılık olarak §9'da yer alır.
 - **İkili maske:** U-Net sigmoid > 0.5; YOLO `conf ≥ 0.25`, `retina_masks=True`, tüm örnek maskelerinin birleşimi.
 - **Değerlendirme:** her model test kesitleri için PNG maske yazar; tüm metrikler yalnızca `common/evaluate.py` ile
   hesaplanır. Üç düzey: (1) tümörlü kesitler (ana tablo), (2) tüm kesitler (boş-boş = 1), (3) hasta bazlı 3B Dice.
@@ -60,45 +65,89 @@ skorlarından düşük çıkmasının bir nedenidir.
 
 - **Modeller:** U-Net + EfficientNet-B0 (ana model, 6.3 M parametre) ve U-Net + ResNet-50 (32.5 M), ImageNet ön
   eğitimli kodlayıcılar (`segmentation-models-pytorch`).
-- **Eğitim:** Dice + BCE kaybı, AdamW (lr 3e-4, wd 1e-4), kosinüs azalma, AMP; en iyi doğrulama Dice'ı (tümörlü
-  kesitler) checkpoint'i, erken durdurma sabrı 15.
-- EffB0 22 epoch'ta durdu (en iyi epoch 7, doğrulama Dice 0.816); ResNet-50 33 epoch'ta durdu (en iyi 18, 0.792).
-  Doğrulama Dice'ı epoch'tan epoch'a belirgin biçimde oynadı ve kosinüs takvimi 80 epoch'a kurulu olduğundan
-  öğrenme oranı durma anında hâlâ başlangıcın ≈ %65–85'iydi. U-Net'ler muhtemelen tam yakınsamadı (bkz. §8).
+- **Eğitim:** Dice + BCE kaybı, AdamW (lr 3e-4, wd 1e-4), kosinüs azalma (T_max = 80 epoch, eta_min = 0), AMP;
+  en iyi doğrulama Dice'ı (tümörlü kesitler) checkpoint'i.
+- **Protokol değişikliği (v1 → v2).** İlk turda (v1) erken durdurma sabrı 15'ti. EffB0 22. epoch'ta (en iyi 7),
+  ResNet-50 33. epoch'ta (en iyi 18) durdu; öğrenme oranı durma anında hâlâ başlangıcın %84 / %65'iydi.
+  Eğitim geçmişi incelendiğinde kodda hata ya da aşırı öğrenme bulunmadı: eğitim kaybı düzenli düştü, doğrulama
+  kaybı yükselmedi. Sorun doğrulama Dice'ının yüksek öğrenme oranında epoch'tan epoch'a çok oynamasıydı (EffB0 epoch
+  7 sonrası 0.71–0.82, ResNet-50 0.59–0.79). Sabır 15 bu gürültüde doldu ve kosinüs takviminin azalma fazına hiç
+  gelinmedi. **v2:** ilk 40 epoch erken durdurma yok, sonra sabır 30; diğer her şey aynı. Kural yalnızca doğrulama
+  eğrilerine dayanarak seçildi; v1 test sonuçları o sırada biliniyordu ama karara girdi olarak kullanılmadı.
+- **v2 eğitimi:** EffB0 61 epoch'ta durdu (en iyi epoch 31, doğrulama Dice 0.812, 32 dk); ResNet-50 73 epoch'ta
+  durdu (en iyi 43, 0.800, 47 dk). Öğrenme oranı durma anında başlangıcın %15 / %2'sine inmişti; son 10 epoch'un
+  doğrulama Dice std'si 0.031 / 0.058'den (v1) 0.010 / 0.008'e düştü. ResNet-50 eğitimi 50. epoch'ta dışarıdan
+  sonlandırıldı (aynı GPU'yu kullanan başka bir proje) ve `last.pth`'ten sürdürüldü; model, optimizer, takvim,
+  AMP ölçekleyici ve CPU/NumPy RNG durumu geri yüklendi, DataLoader karıştırma sırası ve CUDA RNG durumu yüklenmedi.
+  GPU eğitimi zaten bit düzeyinde deterministik değil (aynı ayarlarla v1 ve v2'nin ilk epoch'ları bile farklı), bu
+  yüzden etkinin koşudan koşuya değişkenlik içinde kaldığı değerlendirildi.
 
 ## 6. Ön sonuçlar (test kümesi: 17 hasta, 681 kesit, 240 tümörlü)
 
 | Model | Dice (tümörlü) | IoU | Precision | Recall | HD95 (px) | Hasta 3B Dice | ms/görüntü | Param. (M) |
 |---|---|---|---|---|---|---|---|---|
-| YOLOv8s-seg | 0.768 ± 0.277 | 0.682 | 0.764 | 0.796 | 8.85 | 0.844 | **7.37** | 11.79 |
-| YOLO11s-seg | 0.745 ± 0.316 | 0.668 | 0.731 | 0.778 | 8.88 | **0.859** | 8.42 | 10.08 |
-| YOLO26s-seg | **0.785 ± 0.256** | **0.699** | 0.774 | **0.821** | **8.44** | 0.857 | 9.32 | 11.43 |
-| U-Net+EfficientNet-B0 | 0.759 ± 0.275 | 0.669 | 0.776 | 0.786 | 9.25 | 0.851 | 8.56 | **6.25** |
-| U-Net+ResNet-50 | 0.757 ± 0.302 | 0.679 | **0.792** | 0.776 | 9.10 | 0.830 | 7.59 | 32.52 |
+| YOLOv8s-seg | 0.768 ± 0.277 | 0.682 | 0.764 | 0.796 | 8.85 | 0.844 | 9.24 | 11.79 |
+| YOLO11s-seg | 0.745 ± 0.316 | 0.668 | 0.731 | 0.778 | 8.88 | **0.859** | 11.46 | 10.08 |
+| YOLO26s-seg | 0.785 ± 0.256 | 0.699 | 0.774 | **0.821** | **8.44** | 0.857 | 12.69 | 11.43 |
+| U-Net+EfficientNet-B0 | **0.794 ± 0.224** | **0.700** | **0.839** | 0.790 | 9.79 | 0.856 | 9.08 | **6.25** |
+| U-Net+ResNet-50 | 0.778 ± 0.265 | 0.692 | 0.832 | 0.761 | 8.75 | 0.854 | **7.40** | 32.52 |
 
-Tüm kesitler düzeyinde Dice 0.901–0.911, tümörsüz kesitlerde yanlış pozitif oranı %1.1–2.0. Ayrıntılı tablo:
-`results/results_table_extended.md`; istatistik: `results/stats.csv`; hata analizi: `results/error_analysis.md`.
+U-Net satırları protokol v2'dir. Tüm kesitler düzeyinde Dice 0.891–0.914; tümörsüz kesitlerde yanlış pozitif oranı
+%1.1–5.7 (en yüksek U-Net+EffB0: 441 kesitin 25'i). Ayrıntılı tablo: `results/results_table_extended.md`;
+istatistik: `results/stats.csv`; hata analizi: `results/error_analysis.md`.
 
-Figürler (`results/figures/`): `training_curves.png`, `qualitative_grid.png`, `dice_boxplot.png`,
+**Hız ölçümü notu:** Süreler boş GPU'da, ısınma turundan sonra ölçüldü (YOLO'lar 2 Aralık sabahı, U-Net v2'ler
+eğitim bittikten sonra). Gece ölçümüne göre YOLO'lar 2–3 ms daha yavaş ve daha dağınık (std ≈ 3 ms; U-Net'lerde
+≈ 1.3–1.5 ms) çıktı. batch=1'de süreyi büyük ölçüde CPU tarafındaki ön/son işleme belirlediği için arka plandaki
+uygulamalar ölçümü etkiliyor ve YOLO'nun daha ağır son işlemesi bundan daha çok etkileniyor. Hız sıralaması bu
+belirsizlik içinde okunmalıdır; sunum öncesinde tüm modeller arka plan uygulamaları kapalıyken tek oturumda yeniden
+ölçülmelidir.
+
+Figürler (`results/figures/`): `training_curves.png`, `unet_v1_vs_v2.png`, `qualitative_grid.png`, `dice_boxplot.png`,
 `dice_vs_tumor_size.png`, `speed_accuracy.png`, `yolo_versions.png`, `unet_encoders.png`, `error_examples.png`.
+
+### 6.1 U-Net v1 (erken durmuş) ile v2 karşılaştırması
+
+| Ölçüt | EffB0 v1 | EffB0 v2 | ResNet-50 v1 | ResNet-50 v2 |
+|---|---|---|---|---|
+| Epoch (en iyi) | 22 (7) | 61 (31) | 33 (18) | 73 (43) |
+| Test Dice (tümörlü) | 0.759 | **0.794** | 0.757 | **0.778** |
+| Boş tahminli tümörlü kesit (/240) | 21 | 12 | 23 | 19 |
+| Tümörsüz kesitte FP oranı | 0.018 | 0.057 | 0.020 | 0.011 |
+| Hasta 3B Dice (ort. / medyan) | 0.851 / 0.862 | 0.856 / 0.856 | 0.830 / 0.870 | 0.854 / 0.856 |
+
+Uzun eğitim iki U-Net'te de tümörlü kesit Dice'ını artırdı (+0.034 / +0.021) ve kaçırılan tümörlü kesit sayısını
+azalttı. ResNet-50'nin v1'de 3B Dice 0.19 aldığı TCGA_DU_7306 hastası v2'de 0.73'e çıktı; ResNet-50'nin hasta
+ortalamasını aşağı çeken tek aykırı hasta artık yok. Bedeli EffB0'de tümörsüz kesitlerdeki yanlış pozitiflerin
+artması (8 → 25 kesit); ResNet-50'de ise azaldı (9 → 5). Hasta 3B Dice ortalaması EffB0'de neredeyse değişmedi,
+ResNet-50'de aykırı hastanın düzelmesiyle 0.830'dan 0.854'e çıktı. Tek seed ile koşudan koşuya değişkenlik ayrılamadığı
+için bu farklar kesin bir iyileşme olarak değil, eğitimin yarıda kesilmesinin sonuçları belirgin biçimde
+etkileyebildiğinin göstergesi olarak okunmalıdır. Tam tablo: `results/unet_v1_vs_v2.md`; eğriler:
+`results/figures/unet_v1_vs_v2.png`; v1 çıktıları: `results/v1_gece/`.
 
 ## 7. İlk bulgular
 
-1. **Beş model birbirine çok yakın.** Tümörlü kesit Dice'ı 0.745–0.785, hasta 3B Dice'ı 0.830–0.859 aralığında.
-   Ana modeller (YOLO11s-seg ve U-Net+EffB0) arasında hasta bazlı Wilcoxon testinde anlamlı fark yok (p = 0.28;
-   Holm düzeltmeli 0.85). Kesit düzeyinde ham p = 0.049, düzeltme sonrası 0.15. Sürüm/kodlayıcı karşılaştırmalarında
-   da hasta düzeyinde anlamlı fark yok.
-2. **Tümör boyutu baskın etken.** Küçük tümörlerde (< 500 px) Dice 0.41–0.47, büyüklerde (≥ 2000 px) 0.89–0.91.
-   Küçük tümörlü 45 kesitin 15–19'unda modeller hiç tahmin üretmiyor; bu kesitler çoğunlukla tümörün üst/alt uç
-   kesitleri. Kesit başına ortalama Dice bu nedenle hasta 3B Dice'tan belirgin biçimde düşük.
-3. **Hata profilleri farklı.** U-Net+EffB0'nin kaçırdıkları neredeyse yalnızca küçük uç kesitler. YOLO11s-seg ise
-   iki hastada beş büyük tümörlü kesiti (≥ 1000 px) tamamen kaçırdı: örnek tabanlı modelde tespit güveni eşiğin
-   altında kalınca maske hiç oluşmuyor. YOLO11s'in kesit Dice'ı en düşük (240 tümörlü kesitin 33'ünde boş tahmin) olmasına karşın hasta 3B Dice'ı en yüksek; hacimce baskın orta kesitleri iyi bölütlüyor.
-4. **Hız benzer, model boyutu çok farklı.** Tüm modeller 7.4–9.3 ms/görüntü (≈ 107–136 FPS). batch=1'de süreyi
-   hesaplama değil çekirdek çağrısı ve ön/son işleme belirliyor; 32.5 M parametreli ResNet-50 U-Net, 6.3 M
-   parametreli EffB0'dan bile hızlı. En küçük model U-Net+EffB0 (6.3 M param, 6.0 GFLOPs).
-5. **Tek hastada başarısızlık:** U-Net+ResNet-50, TCGA_DU_7306 hastasında 3B Dice 0.19 aldı (diğer modeller
-   0.71–0.80); bu tek hasta ortalamasını 0.83'e çekiyor (medyan 0.87).
+1. **Beş model birbirine çok yakın.** Tümörlü kesit Dice'ı 0.745–0.794, hasta 3B Dice'ı 0.844–0.859 aralığında.
+   Kesit Dice'ında U-Net+EffB0, hasta 3B Dice'ında YOLO11s-seg önde; sıralama metriğe göre değişiyor. Ana modeller
+   (YOLO11s-seg ve U-Net+EffB0) arasında hasta bazlı Wilcoxon testinde anlamlı fark yok (p = 0.89; Holm düzeltmeli
+   1.00). Kesit düzeyinde EffB0 137 kesitte, YOLO11s 96 kesitte daha iyi; ham p = 0.072, düzeltme sonrası 0.29.
+   Sürüm ve kodlayıcı karşılaştırmalarında da anlamlı fark yok.
+2. **Tümör boyutu baskın etken.** Küçük tümörlerde (< 500 px) Dice 0.42–0.55, orta (500–1999 px) 0.75–0.83,
+   büyüklerde (≥ 2000 px) 0.88–0.91. Küçük tümörlü 45 kesitin 10–19'unda modeller hiç tahmin üretmiyor; bu kesitler
+   çoğunlukla tümörün üst/alt uç kesitleri (U-Net+EffB0'nin boş bıraktığı 12 kesitin tamamı uç kesit). Kesit
+   başına ortalama Dice bu nedenle hasta 3B Dice'tan belirgin biçimde düşük.
+3. **Hata profilleri farklı.** U-Net+EffB0 en az tümörlü kesiti kaçıran model (12/240) ve en yüksek precision'a
+   (0.839) sahip, ama tümörsüz kesitlerde en çok yanlış pozitif üreten model de o (%5.7). YOLO11s-seg iki hastada
+   beş büyük tümörlü kesiti (≥ 1000 px) tamamen kaçırdı (U-Net'lerde birer kesit): örnek tabanlı modelde tespit
+   güveni eşiğin altında kalınca maske hiç oluşmuyor. YOLO11s'in kesit Dice'ı en düşük (33 boş tahmin) olmasına
+   karşın hasta 3B Dice'ı en yüksek; hacimce baskın orta kesitleri iyi bölütlüyor.
+4. **Model boyutu çok farklı, hız farkları ölçüm belirsizliği içinde.** Modeller 7.4–12.7 ms/görüntü (≈ 79–135 FPS).
+   batch=1'de süreyi hesaplama değil çekirdek çağrısı ve ön/son işleme belirliyor; 32.5 M parametreli ResNet-50
+   U-Net en hızlı model. En küçük model U-Net+EffB0 (6.3 M parametre, 6.0 GFLOPs). Ölçüm koşulları için §6'daki
+   nota bakınız.
+5. **Eğitim süresi sonucu belirgin biçimde etkiliyor:** U-Net'lerin erken durdurulan v1 eğitimleri, v2'ye göre
+   0.02–0.03 daha düşük kesit Dice'ı verdi (§6.1). Beş modelin kıyaslanmasında eğitimin yakınsamış olması, model
+   farkları kadar önemli bir etken.
 
 ## 8. Literatürle konumlandırma
 
@@ -108,43 +157,49 @@ Figürler (`results/figures/`): `training_curves.png`, `qualitative_grid.png`, `
 | Yadav vd. (2024) | Dice 0.939 | belirtilmemiş/doğrulanmalı | belirtilmemiş/doğrulanmalı |
 | Hang vd. (2026) | maske mAP@0.5 0.806 | belirtilmemiş/doğrulanmalı | belirtilmemiş/doğrulanmalı |
 | Asiri vd. (2023) | Dice 0.95 | belirtilmemiş/doğrulanmalı | belirtilmemiş/doğrulanmalı |
-| **Bu çalışma** | Dice 0.745–0.785 (tümörlü kesit), 0.901–0.911 (tüm kesitler), 0.830–0.859 (hasta 3B) | YOLO-seg ×3, U-Net ×2 | **hasta bazlı** %70/15/15 |
+| **Bu çalışma** | Dice 0.745–0.794 (tümörlü kesit), 0.891–0.914 (tüm kesitler), 0.844–0.859 (hasta 3B) | YOLO-seg ×3, U-Net ×2 | **hasta bazlı** %70/15/15 |
 
 Notlar: (i) Yukarıdaki çalışmaların ayrım yöntemleri ve Dice'ın hangi kesitler üzerinden hesaplandığı ekip
 tarafından makalelerden doğrulanmalıdır; bu raporda tahmin yürütülmemiştir. (ii) Kesit bazlı rastgele ayrımda aynı
 hastanın komşu ve birbirine çok benzeyen kesitleri hem eğitim hem testte bulunur (hasta sızıntısı); bu skorları
 şişirebilir. (iii) Tümörsüz kesitleri "boş-boş = 1" sayarak dahil eden ortalamalar, tümörlü kesit ortalamasından
-belirgin biçimde yüksektir: bizim modellerimizde fark 0.13–0.16'dır. Doğrudan karşılaştırma bu iki fark netleşmeden
+belirgin biçimde yüksektir: bizim modellerimizde fark 0.10–0.16'dır. Doğrudan karşılaştırma bu iki fark netleşmeden
 yapılmamalıdır. Hang vd.'nin mAP@0.5 değeri YOLO doğrulama mAP50 (maske) değerlerimizle (0.78–0.80, doğrulama
 kümesi) yalnızca kabaca kıyaslanabilir.
 
 ## 9. Sınırlılıklar
 
 - **Tek seed ve tek eğitim:** model sıralaması tohum değişkenliğine duyarlı olabilir; farklar istatistiksel olarak
-  anlamlı değildir.
-- **Bütçeyle sınırlı eğitim:** epoch sayıları 7 saatlik bütçeye göre belirlendi. Bütçe yetti ama U-Net'te erken
-  durdurma kosinüs takviminin azalma fazından önce devreye girdi. Doğrulama Dice'ının oynaklığı en iyi checkpoint
-  seçimini gürültülü yapıyor.
+  anlamlı değildir. GPU eğitimi bit düzeyinde deterministik olmadığından aynı seed'le bile koşular farklılaşıyor.
+- **U-Net protokolü sonradan değiştirildi (v1 → v2):** değişiklik ilk tam turdan sonra, doğrulama eğrilerine
+  dayanarak yapıldı (§5). YOLO'lar yeniden eğitilmedi (sabır 20; en iyi epoch'lar 33–50, durma 53–70). YOLO'da da
+  öğrenme oranı takvimi bütçeye (100 epoch) göre kurulu olduğundan durma anında tam azalmamış olabilir; daha uzun
+  YOLO eğitiminin etkisi test edilmedi. v2 ResNet-50 eğitimi bir kez kesilip checkpoint'ten sürdürüldü (§5).
+- **Checkpoint seçim ölçütü farkı:** YOLO `best.pt`'yi doğrulama mAP'ine dayalı fitness'la, U-Net doğrulama
+  Dice'ıyla seçiyor. Ana metriğimiz Dice olduğundan bu, U-Net lehine küçük bir avantaj olabilir. Doğrulama Dice'ının
+  epoch'tan epoch'a oynaklığı her iki ailede de en iyi checkpoint seçimini gürültülü yapıyor.
+- **Hız ölçümü:** batch=1 süreleri CPU yüküne duyarlı; YOLO ve U-Net ölçümleri aynı gün ama farklı saatlerde,
+  arka planda kullanıcı uygulamaları açıkken alındı (§6 notu). Tek bir dizüstü GPU (RTX 4050 Laptop), FP32.
 - **2B kesit bazlı yaklaşım:** komşu kesit bağlamı kullanılmıyor; uç kesitlerdeki küçük tümörler bu yüzden zor.
 - **Normalizasyon ve artırma ayrıntısındaki farklar:** ImageNet normalizasyonu vs /255, döndürme dolgu rengi, YOLO'nun
   maske kaybını düşük çözünürlükte hesaplaması ve checkpoint'i mAP'e göre seçmesi. Bunlar her ailenin standart
   tarifinin parçası olarak bırakıldı.
 - **Küçük test kümesi:** 17 hasta; hasta düzeyindeki testlerin gücü düşüktür.
-- Hız ölçümü tek bir dizüstü GPU'da (RTX 4050 Laptop) FP32 olarak yapıldı.
 
 ## 10. İş planındaki konum ve kalan adımlar
 
 **Tamamlanan:** ortam kurulumu, veri doğrulama ve hasta bazlı ayrım, YOLO etiket dönüşümü ve U-Net veri hattı, ortak
-değerlendirme/hız ölçümü kodu ve birim testleri, beş modelin tam eğitimi, test değerlendirmesi, istatistik, hata
-analizi ve figürler.
+değerlendirme/hız ölçümü kodu ve birim testleri, beş modelin tam eğitimi, U-Net'lerin protokol v2 ile yeniden
+eğitimi, test değerlendirmesi, istatistik, hata analizi ve figürler.
 
 **Kalan (öneri sırası):**
 1. Literatür tablosundaki dört çalışmanın ayrım yöntemlerinin ve metrik tanımlarının makalelerden doğrulanması.
-2. Sağlamlık için ek seed'ler (ör. 3 seed). Gece bütçesiyle toplam ≈ 1.5 saat/seed sürüyor.
-3. Ekip kararı gerektiren protokol iyileştirmeleri (yalnızca doğrulama kümesiyle): U-Net'te erken durdurma ile
-   kosinüs süresinin uyumlu hale getirilmesi; YOLO güven eşiğinin doğrulama kümesinde ayarlanması.
-4. İsteğe bağlı: 2.5B girdi (komşu kesitler) ile küçük/uç kesit performansının iyileştirilmesi.
-5. Bildiri metninin yazımı ve sunum.
+2. Beş modelin hızının arka plan uygulamaları kapalıyken tek oturumda yeniden ölçülmesi.
+3. Sağlamlık için ek seed'ler (ör. 3 seed). v2 U-Net'lerle birlikte ≈ 2–2.5 saat/seed sürüyor.
+4. Ekip kararı gerektiren protokol iyileştirmesi (yalnızca doğrulama kümesiyle): YOLO güven eşiğinin doğrulama
+   kümesinde ayarlanması.
+5. İsteğe bağlı: 2.5B girdi (komşu kesitler) ile küçük/uç kesit performansının iyileştirilmesi.
+6. Bildiri metninin yazımı ve sunum.
 
 ## Kaynak
 

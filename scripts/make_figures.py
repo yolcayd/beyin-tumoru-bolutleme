@@ -346,7 +346,26 @@ def tumor_edge_flag(ps_model: pd.DataFrame) -> pd.Series:
     return ((t["slice_no"] - lo) <= 1) | ((hi - t["slice_no"]) <= 1)
 
 
-def error_analysis(ps: pd.DataFrame, qual: list[dict], size_tab: pd.DataFrame, st: pd.DataFrame) -> None:
+def outlier_patients(pp: pd.DataFrame, ps: pd.DataFrame, low: float = 0.5, others_min: float = 0.7) -> list[str]:
+    """Bir modelin 3B Dice < low aldığı, diğer modellerin medyanının ≥ others_min olduğu hastalar (metin satırları)."""
+    w = pp.pivot(index="patient_id", columns="model_id", values="dice_3d")
+    out = []
+    for m in ORDER_TABLE:
+        for pid in w.index[w[m] < low]:
+            others = w.loc[pid].drop(m)
+            if others.median() < others_min:
+                continue
+            t = ps[(ps.model_id == m) & (ps.patient_id == pid) & (ps.has_tumor == 1)]
+            mm = pp[pp.model_id == m]["dice_3d"]
+            out.append(f"- **{display(m)}, {pid}:** 3B Dice {w.loc[pid, m]:.2f}; tahmini boş tümörlü kesit "
+                       f"{int(t['pred_empty'].sum())}/{len(t)}. Aynı hastada diğer modeller "
+                       f"{others.min():.2f}–{others.max():.2f}. Modelin hasta ortalaması {mm.mean():.3f} "
+                       f"(medyan {mm.median():.3f}); bu tek hasta ortalamayı aşağı çekiyor.")
+    return out
+
+
+def error_analysis(ps: pd.DataFrame, pp: pd.DataFrame, qual: list[dict], size_tab: pd.DataFrame,
+                   st: pd.DataFrame) -> None:
     L = ["# Hata analizi — ana modeller (YOLO11s-seg ve U-Net+EfficientNet-B0)", "",
          f"Üretim: {time.strftime('%Y-%m-%d %H:%M')} (`scripts/make_figures.py`). Test kümesi: 17 hasta, "
          "681 kesit (240 tümörlü). Görsel: `results/figures/error_examples.png`.", "",
@@ -419,24 +438,27 @@ def error_analysis(ps: pd.DataFrame, qual: list[dict], size_tab: pd.DataFrame, s
     e1 = set(ps[(ps.model_id == a) & (ps.has_tumor == 1) & (ps.pred_empty == 1)].slice_id)
     e2 = set(ps[(ps.model_id == b) & (ps.has_tumor == 1) & (ps.pred_empty == 1)].slice_id)
     s_main = st[(st.model_a == a) & (st.model_b == b)].set_index("level")
+    gt_by_sid = ps[ps.model_id == a].set_index("slice_id")["gt_pixels"]
+    tw = w  # tümörlü kesitler, index = slice_id
+    med_only_a = float(gt_by_sid.reindex(tw.index[(tw[a] < 0.5) & (tw[b] >= 0.5)]).median()) if only_a else float("nan")
+    med_only_b = float(gt_by_sid.reindex(tw.index[(tw[a] >= 0.5) & (tw[b] < 0.5)]).median()) if only_b else float("nan")
+    med_both = float(gt_by_sid.reindex(tw.index[(tw[a] < 0.5) & (tw[b] < 0.5)]).median()) if both else float("nan")
     L += ["## İki ana modelin karşılaştırmalı hata profili", "",
           f"- Dice < 0.5 olan tümörlü kesitler: ikisinde birden **{both}**, yalnız {short_name(a)}'de {only_a}, "
           f"yalnız {short_name(b)}'de {only_b}. Tahmini boş kalan kesitler: ortak {len(e1 & e2)}, yalnız "
-          f"{short_name(a)} {len(e1 - e2)}, yalnız {short_name(b)} {len(e2 - e1)}. Zor kesitlerin önemli bir kısmı "
-          "ortak (küçük, düşük kontrastlı uç kesitler); YOLO11s-seg'in ek hataları ise büyük ölçüde orta/büyük tümörlü "
-          "kesitlerin tamamen kaçırılmasından geliyor (aşağıda madde 2).",
+          f"{short_name(a)} {len(e1 - e2)}, yalnız {short_name(b)} {len(e2 - e1)}. Bu grupların medyan GT alanı: "
+          f"ortak {med_both:.0f} px, yalnız {short_name(a)} {med_only_a:.0f} px, yalnız {short_name(b)} "
+          f"{med_only_b:.0f} px.",
           f"- Wilcoxon (hasta 3B Dice, n = 17): p = {s_main.loc['hasta 3B Dice', 'p_value']:.3f} "
           f"(Holm {s_main.loc['hasta 3B Dice', 'p_holm']:.3f}); kesit Dice (n = 240): "
           f"p = {s_main.loc['kesit Dice (tümörlü)', 'p_value']:.3f} (Holm {s_main.loc['kesit Dice (tümörlü)', 'p_holm']:.3f}). "
           "Çoklu karşılaştırma düzeltmesinden sonra ana modeller arasında anlamlı fark yok; kesit düzeyindeki test "
           "aynı hastanın kesitlerini bağımsız saydığı için ikincil kabul edilmelidir (ayrıntı `results/stats.csv`).",
           "",
-          "## Diğer modellerde dikkat çeken durum", "",
-          "- **U-Net+ResNet-50, TCGA_DU_7306_19930512:** 3B Dice 0.19; 13 tümörlü kesitin 8'inde tahmin boş, büyük "
-          "tümörlü orta kesitlerde bile tümörün küçük bir kısmı bulunuyor. Aynı hastada diğer modeller 0.71–0.80. "
-          "Model bu hastanın görüntü özelliklerine (yoğunluk/kontrast) genelleme yapamamış; tek bir hasta "
-          "ResNet-50'nin hasta bazlı ortalamasını 0.83'e çekiyor (medyan 0.87).",
-          "",
+          "## Aykırı hastalar (bir model < 0.5 3B Dice, diğerlerinin medyanı ≥ 0.7)", ""]
+    L += outlier_patients(pp, ps) or ["- Yok: hiçbir model, diğerlerinin iyi bölütlediği bir hastada tek başına "
+                                      "başarısız olmadı."]
+    L += ["",
           "## Nitel ızgarada kullanılan kesitler (`qualitative_grid.png`)", "",
           "| Grup | Kesit | GT alanı (px) | " + " | ".join(short_name(m) for m in ORDER_TABLE) + " |",
           "|---|---|---|" + "---|" * len(ORDER_TABLE)]
@@ -447,19 +469,33 @@ def error_analysis(ps: pd.DataFrame, qual: list[dict], size_tab: pd.DataFrame, s
     big_all = {m: ps[(ps.model_id == m) & (ps.has_tumor == 1) & (ps.pred_empty == 1) & (ps.gt_pixels >= 1000)]
                for m in ORDER_TABLE}
     big_txt = ", ".join(f"{short_name(m)} {len(d)}" for m, d in big_all.items())
+    big_cat = pd.concat(big_all.values())
+    if len(big_cat):
+        top_pid, top_n = big_cat["patient_id"].value_counts().index[0], int(big_cat["patient_id"].value_counts().iloc[0])
+        conc = f"; {len(big_cat)} vakanın {top_n}'i tek hastada ({top_pid})"
+    else:
+        conc = ""
+    neg = ps[ps.has_tumor == 0]
+    fp_rates = neg.groupby("model_id")["pred_empty"].apply(lambda x: 1 - x.mean())
+    fp_med_area = float(neg[neg.pred_empty == 0]["pred_pixels"].median()) if (neg.pred_empty == 0).any() else 0.0
+    eb = ps[(ps.model_id == b) & (ps.has_tumor == 1)].copy()
+    eb["edge"] = tumor_edge_flag(ps[ps.model_id == b])
+    eb_empty = eb[eb.pred_empty == 1]
+    small_share = float((eb_empty.gt_pixels < 500).mean()) if len(eb_empty) else float("nan")
+    edge_share = float(eb_empty["edge"].mean()) if len(eb_empty) else float("nan")
     L += ["", "## Çıkarımlar", "",
-          "1. Baskın hata türü **yanlış negatif** (tahmin boş). U-Net+EffB0'de kaçırılan tümörler neredeyse "
-          "tamamen küçük ve tümörün üst/alt uç kesitlerinde. Kesit başına ortalama Dice bu kesitlerde 0 aldığından "
-          "ortalamayı belirgin biçimde düşürür; hasta bazlı 3B Dice bu kesitlere daha az duyarlıdır.",
-          f"2. **Büyük tümörün tamamen kaçırılması:** YOLO11s-seg, alanı ≥ 1000 px olan {len(ya)} tümörlü kesitte hiç "
-          f"tahmin üretmedi (U-Net+EffB0: {len(ub)}). Tüm modellerde bu sayı: {big_txt}; vakalar büyük ölçüde tek "
-          "hastada (TCGA_DU_7306_19930512) toplanıyor, yani bu hasta veri açısından zor. YOLO'da ek bir mekanizma da "
-          "var: maske ancak tespit güveni ≥ 0.25 ise oluşur, tespit eşiğin altında kalırsa tümör kısmen değil tamamen "
-          "kaybolur. U-Net+EffB0'de aynı hastada kısmi maskeler üretiliyor (Dice düşük ama sıfır değil). Bu tür kesitler "
-          "az sayıda olduğundan hasta 3B Dice ortalamasını sınırlı etkiliyor.",
+          f"1. Baskın hata türü **yanlış negatif** (tahmin boş). {short_name(b)}: tahmini boş tümörlü kesit "
+          f"{len(eb_empty)}; bunlarda küçük tümör (< 500 px) oranı %{100 * small_share:.0f}, tümörün üst/alt uç "
+          f"kesiti olma oranı %{100 * edge_share:.0f}. Kesit başına ortalama Dice bu kesitlerde 0 aldığından ortalamayı belirgin biçimde düşürür; "
+          "hasta bazlı 3B Dice bu kesitlere daha az duyarlıdır.",
+          f"2. **Büyük tümörün tamamen kaçırılması:** alanı ≥ 1000 px olup tahmini tamamen boş kalan tümörlü kesit "
+          f"sayısı: {short_name(a)} {len(ya)}, {short_name(b)} {len(ub)} (tüm modeller: {big_txt}{conc}). YOLO'da "
+          "maske ancak tespit güveni ≥ 0.25 ise oluşur; tespit eşiğin altında kalırsa tümör kısmen değil tamamen "
+          "kaybolur. U-Net'te piksel bazlı karar olduğundan zor kesitlerde genellikle kısmi maske üretilir.",
           "3. Tümör tespit edildiğinde iki yaklaşım da benzer başarıdadır; farklar sınır ayrıntısındadır (YOLO maskeleri "
           "düşük çözünürlüklü prototip maskelerden yukarı örneklenir, konturlar daha yuvarlaktır).",
-          "4. Tümörsüz kesitlerde yanlış pozitif oranı tüm modellerde %1–2 düzeyindedir; FP alanları küçüktür.",
+          f"4. Tümörsüz kesitlerde yanlış pozitif oranı modellerde %{100 * fp_rates.min():.1f}–"
+          f"%{100 * fp_rates.max():.1f} aralığında; FP alanının medyanı {fp_med_area:.0f} px.",
           "5. 2B kesit bazlı modeller komşu kesit bağlamını kullanmadığından uç kesitlerdeki küçük tümörlerde "
           "zorlanıyor; 2.5B (komşu kesitleri kanal olarak verme) veya 3B yaklaşımlar ileriki çalışma olabilir. "
           "YOLO için daha düşük güven eşiği doğrulama kümesinde ayarlanabilir (test kümesine dokunmadan)."]
@@ -507,7 +543,7 @@ def main() -> None:
     family_figure(UNETS, "U-Net kodlayıcıları: EfficientNet-B0 / ResNet-50 (Yusuf Olcay Dirik)",
                   "unet_encoders.png", ps, pp)
     st = stats(ps, pp)
-    error_analysis(ps, qual, size_tab, st)
+    error_analysis(ps, pp, qual, size_tab, st)
     with pd.option_context("display.width", 200, "display.max_columns", 30):
         print(st[["level", "model_a", "model_b", "mean_a", "mean_b", "n_a_better", "n_b_better", "p_value", "p_holm"]])
         print(size_tab)

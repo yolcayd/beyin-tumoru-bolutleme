@@ -4,6 +4,9 @@
   results/training_status.md          model başına eğitim durumu + tutarlılık kontrolü
   results/results_table_extended.md   tümörlü kesit + tüm kesit + hasta 3B Dice + verimlilik (en iyiler kalın)
   results/figures/training_curves.png kayıp ve doğrulama eğrileri (YOLO / U-Net ayrı alt grafikler)
+  results/results_table.md            (run_overnight.write_table ile yeniden yazılır; güncel efficiency.csv'yi kullanır)
+  results/unet_v1_vs_v2.md            U-Net v1 (sabır 15, erken durmuş) <-> v2 (protokol v2) karşılaştırması
+  results/figures/unet_v1_vs_v2.png   v1 / v2 doğrulama Dice ve öğrenme oranı eğrileri
 
 Kullanım:  python scripts/summarize_results.py
 """
@@ -22,9 +25,12 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
 from common.figstyle import MODEL_COLORS, apply_style, short_name  # noqa: E402
+from common.utils import load_protocol  # noqa: E402
 from scripts.pipeline import ORDER_TABLE, display, family  # noqa: E402
 
 RESULTS = ROOT / "results"
+V1 = RESULTS / "v1_gece"
+UNETS = ["unet_effb0", "unet_resnet50"]
 FIGS = RESULTS / "figures"
 RUNS = ROOT / "runs"
 LOGS = ROOT / "logs"
@@ -84,22 +90,29 @@ def training_status() -> tuple[str, list[str]]:
         if n_pred != 681:
             problems.append(f"{mid}: {n_pred} tahmin (681 beklenir)")
         problems += [f"{mid}: {e}" for e in errs]
+    u = load_protocol()["training"]["unet"]
+    infos = {m: json.loads((RUNS / m / "train_info.json").read_text(encoding="utf-8"))
+             for m in ORDER_TABLE if (RUNS / m / "train_info.json").exists()}
+    at_cap = [display(m) for m, i in infos.items() if i.get("epochs_completed") == i.get("epochs")]
     lines += ["",
               "Notlar:",
               "- YOLO'nun `best.pt` seçimi ultralytics fitness'ı (0.1·mAP50 + 0.9·mAP50-95, kutu+maske) ile, U-Net'inki "
               "doğrulama Dice'ı (tümörlü kesitler, kesit başına ortalama) ile yapılır; iki sütun doğrudan karşılaştırılamaz.",
-              "- Erken durdurma sabrı: YOLO 20, U-Net 15 epoch. Bütçe üst sınırına (YOLO 100, U-Net 80) hiçbir model ulaşmadı.",
-              "- U-Net'te kosinüs takvimi 80 epoch'a göre kurulduğundan erken durmada öğrenme oranı neredeyse hiç "
-              "azalmamıştı (aşağıdaki tabloya bakınız).", ""]
+              f"- Erken durdurma: YOLO patience {load_protocol()['training']['yolo']['patience']}; U-Net (protokol "
+              f"{u.get('protocol_version', 'v1')}) ilk {u.get('early_stopping_min_epochs', 0)} epoch yok, sonra sabır "
+              f"{u['early_stopping_patience']}. Bütçe üst sınırına (YOLO 100, U-Net 80) ulaşan model: "
+              f"{', '.join(at_cap) if at_cap else 'yok'}.",
+              "- U-Net v1 (sabır 15) sonuçları `results/v1_gece/` altında; karşılaştırma `results/unet_v1_vs_v2.md`.", ""]
     # U-Net öğrenme oranı durma anında
-    lines += ["| Model | Başlangıç lr | Son epoch lr | Doğrulama Dice ilk 10 epoch std |", "|---|---|---|---|"]
+    lines += ["| Model | Başlangıç lr | Son epoch lr | Son epoch lr / başlangıç | Doğrulama Dice ilk 10 epoch std |",
+              "|---|---|---|---|---|"]
     for mid in ORDER_TABLE:
         h = RUNS / mid / "history.csv"
         if family(mid) != "unet" or not h.exists():
             continue
         df = pd.read_csv(h)
         lines.append(f"| {display(mid)} | {df['lr'].iloc[0]:.2e} | {df['lr'].iloc[-1]:.2e} | "
-                     f"{df['val_dice_tumor'].iloc[:10].std():.3f} |")
+                     f"{df['lr'].iloc[-1] / df['lr'].iloc[0]:.1%} | {df['val_dice_tumor'].iloc[:10].std():.3f} |")
     return "\n".join(lines) + "\n", problems
 
 
@@ -229,12 +242,89 @@ def training_curves(out: Path) -> None:
     plt.close(fig)
 
 
+def _v1_history(mid: str) -> pd.DataFrame:
+    return pd.read_csv(V1 / f"history_{mid}.csv")
+
+
+def unet_v1_v2() -> str:
+    """U-Net v1 (erken durmuş, sabır 15) <-> v2 (protokol v2) özet tablosu (markdown)."""
+    ms1 = pd.read_csv(V1 / "metrics_summary.csv").set_index("model_id")
+    ms2 = pd.read_csv(RESULTS / "metrics_summary.csv").set_index("model_id")
+    rows = [("Tamamlanan epoch / bütçe", lambda i, h, m: f"{i['epochs_completed']} / {i['epochs']}"),
+            ("En iyi epoch", lambda i, h, m: f"{i['best_epoch']}"),
+            ("Durduğunda lr / başlangıç", lambda i, h, m: f"{h['lr'].iloc[-1] / h['lr'].iloc[0]:.0%}"),
+            ("En iyi doğrulama Dice (tümörlü)", lambda i, h, m: f"{i['best_val_dice_tumor']:.4f}"),
+            ("Doğr. Dice son 10 epoch ort. ± std",
+             lambda i, h, m: f"{h['val_dice_tumor'].iloc[-10:].mean():.4f} ± {h['val_dice_tumor'].iloc[-10:].std():.4f}"),
+            ("Test Dice (tümörlü)", lambda i, h, m: f"{m['dice_mean']:.4f} ± {m['dice_std']:.4f}"),
+            ("Test IoU (tümörlü)", lambda i, h, m: f"{m['iou_mean']:.4f}"),
+            ("Test Precision / Recall", lambda i, h, m: f"{m['precision_mean']:.4f} / {m['recall_mean']:.4f}"),
+            ("Test HD95 (px)", lambda i, h, m: f"{m['hd95_mean']:.2f}"),
+            ("Boş tahminli tümörlü kesit (/240)", lambda i, h, m: f"{int(m['n_tumor_slices_pred_empty'])}"),
+            ("Boş kesitte FP oranı", lambda i, h, m: f"{m['empty_slice_fp_rate']:.4f}"),
+            ("Hasta 3B Dice (ort. / medyan)",
+             lambda i, h, m: f"{m['patient_dice3d_mean']:.4f} / {m['patient_dice3d_median']:.4f}"),
+            ("Eğitim süresi (dk)", lambda i, h, m: f"{i['train_time_sec'] / 60:.1f}")]
+    head = "| Ölçüt | " + " | ".join(f"{short_name(m)} v1 | {short_name(m)} v2" for m in UNETS) + " |"
+    L = ["# U-Net v1 ↔ v2 karşılaştırması (protokol değişikliği)", "",
+         "- **v1 (gece, 01:46–02:31):** erken durdurma sabrı 15, alt sınır yok; kosinüs T_max = 80.",
+         "- **v2 (2026-12-02 sabah):** ilk 40 epoch erken durdurma yok, sonra sabır 30; kosinüs T_max = 80, eta_min = 0.",
+         "- Diğer her şey aynı (veri, ayrım, artırma, kayıp, optimizer, lr, batch, seed 42, seçim ölçütü). "
+         "v2 kuralı v1'in doğrulama eğrilerine bakılarak seçildi; test sonuçları bu seçimde kullanılmadı.", "",
+         head, "|---|" + "---|" * (2 * len(UNETS))]
+    data = {}
+    for m in UNETS:
+        i1 = json.loads((V1 / f"train_info_{m}.json").read_text(encoding="utf-8"))
+        i2 = json.loads((RUNS / m / "train_info.json").read_text(encoding="utf-8"))
+        data[m] = [(i1, _v1_history(m), ms1.loc[m]), (i2, pd.read_csv(RUNS / m / "history.csv"), ms2.loc[m])]
+    for name, fn in rows:
+        L.append(f"| {name} | " + " | ".join(f"{fn(*data[m][0])} | {fn(*data[m][1])}" for m in UNETS) + " |")
+    L += ["", "Test Dice farkı (v2 − v1): " + ", ".join(
+        f"{short_name(m)} {data[m][1][2]['dice_mean'] - data[m][0][2]['dice_mean']:+.4f}" for m in UNETS)
+        + " (tek seed; küçük farklar seed gürültüsü içinde kalabilir).", "",
+        f"Üretim: {time.strftime('%Y-%m-%d %H:%M')} (`scripts/summarize_results.py`)."]
+    return "\n".join(L) + "\n"
+
+
+def unet_v1_v2_figure(out: Path) -> None:
+    import matplotlib.pyplot as plt
+    apply_style()
+    fig, axes = plt.subplots(2, 2, figsize=(11, 6.5), sharex=True)
+    for col, m in enumerate(UNETS):
+        c = MODEL_COLORS[m]
+        for ver, h, ls, alpha in (("v1 (sabır 15)", _v1_history(m), "--", 0.6),
+                                  ("v2", pd.read_csv(RUNS / m / "history.csv"), "-", 1.0)):
+            i = h["val_dice_tumor"].idxmax()
+            axes[0, col].plot(h["epoch"], h["val_dice_tumor"], color=c, ls=ls, lw=1.5, alpha=alpha, label=ver)
+            axes[0, col].plot([h.loc[i, "epoch"]], [h.loc[i, "val_dice_tumor"]], marker="o", ms=7, color=c,
+                              mec="white", mew=1.5, alpha=alpha, zorder=5)
+            axes[1, col].plot(h["epoch"], h["lr"], color=c, ls=ls, lw=1.5, alpha=alpha, label=ver)
+        axes[0, col].set(title=f"{short_name(m)}: doğrulama Dice (tümörlü kesitler)", ylabel="Dice")
+        axes[1, col].set(title=f"{short_name(m)}: öğrenme oranı", xlabel="Epoch", ylabel="lr")
+        for ax in axes[:, col]:
+            ax.axvline(40, color="#999999", lw=0.8, ls=":")
+            ax.legend(fontsize=8, frameon=False)
+    fig.text(0.5, 0.005, "Kesikli: v1 (sabır 15). Düz: v2 (ilk 40 epoch durma yok, sonra sabır 30). "
+             "Daire: kaydedilen en iyi checkpoint. Noktalı dikey çizgi: epoch 40.", ha="center", fontsize=8,
+             color="#666666")
+    fig.tight_layout(rect=(0, 0.03, 1, 1))
+    out.parent.mkdir(parents=True, exist_ok=True)
+    fig.savefig(out, dpi=300)
+    plt.close(fig)
+
+
 def main() -> None:
+    from scripts.run_overnight import Ctx, write_table
+
+    write_table(Ctx(False))  # results_table.md güncel metrics_summary/efficiency ile yeniden
     status, problems = training_status()
     cons, issues = consistency_check()
     (RESULTS / "training_status.md").write_text(status + cons, encoding="utf-8")
     (RESULTS / "results_table_extended.md").write_text(extended_table(), encoding="utf-8")
     training_curves(FIGS / "training_curves.png")
+    if all((RUNS / m / "train_info.json").exists() for m in UNETS) and (V1 / "metrics_summary.csv").exists():
+        (RESULTS / "unet_v1_vs_v2.md").write_text(unet_v1_v2(), encoding="utf-8")
+        unet_v1_v2_figure(FIGS / "unet_v1_vs_v2.png")
     print(status + cons)
     print("SORUNLAR:", problems or "yok")
     print("TUTARSIZLIKLAR:", issues or "yok")
