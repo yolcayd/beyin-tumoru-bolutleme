@@ -32,6 +32,14 @@ def setup_ultralytics() -> None:
         settings.update(want)
 
 
+def assert_inside_project(path: str | Path, what: str = "yol") -> Path:
+    """Yol proje klasörünün dışındaysa hata verir (başka projelere yanlışlıkla yazmayı önler)."""
+    p = Path(path).resolve()
+    if not p.is_relative_to(ROOT.resolve()):
+        raise RuntimeError(f"{what} proje klasörünün dışında: {p} (beklenen: {ROOT} altı)")
+    return p
+
+
 def load_yaml(path: str | Path) -> dict:
     path = Path(path)
     if not path.is_absolute():

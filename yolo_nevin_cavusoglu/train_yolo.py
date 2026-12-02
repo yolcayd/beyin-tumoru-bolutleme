@@ -15,12 +15,14 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
-from common.utils import load_protocol, seed_everything, setup_ultralytics, write_json  # noqa: E402
+from common.utils import (assert_inside_project, load_protocol, seed_everything, setup_ultralytics,  # noqa: E402
+                          write_json)
 
 setup_ultralytics()  # ultralytics ayarlarını projeye izole et (global ayarlar başka projeyi gösterebilir)
 
 YOLO_MODELS = ("yolo11s_seg", "yolov8s_seg", "yolo26s_seg")
 WEIGHTS_DIR = ROOT / "runs" / "pretrained"
+DATA_YAML = ROOT / "data" / "yolo" / "lgg_seg.yaml"
 
 
 def pretrained_path(model_id: str) -> Path:
@@ -34,12 +36,26 @@ def load_pretrained(model_id: str):
     from ultralytics import YOLO
     from ultralytics.utils.downloads import attempt_download_asset
 
-    p = pretrained_path(model_id)
+    p = assert_inside_project(pretrained_path(model_id), "ön eğitimli ağırlık")
     if not p.exists():
-        got = Path(attempt_download_asset(p.name))  # çalışma dizinine iner
+        got = Path(attempt_download_asset(str(p)))  # tam yol verilir -> doğrudan runs/pretrained/ altına iner
         if got.exists() and got.resolve() != p.resolve():
             got.replace(p)
     return YOLO(str(p))
+
+
+def checkpoint_paths_ok(path: Path) -> bool:
+    """Yarıda kalmış checkpoint'in kayıtlı yolları (data, save_dir/project) proje içinde mi?"""
+    import torch
+
+    ck = torch.load(str(path), map_location="cpu", weights_only=False)
+    ta = ck.get("train_args") or {}
+    for key in ("data", "save_dir", "project"):
+        v = ta.get(key)
+        if v and Path(v).is_absolute() and not Path(v).resolve().is_relative_to(ROOT.resolve()):
+            print(f"[resume] checkpoint'teki {key}={v} proje dışında; devam ettirilmeyecek.")
+            return False
+    return True
 
 
 def checkpoint_state(path: Path) -> str:
@@ -158,11 +174,18 @@ def main() -> None:
     t0 = time.time()
     last = run_dir / "weights" / "last.pt"
     resumed = False
+    # Bütün yollar açıkça proje içine verilir; global ultralytics ayarlarına (runs_dir/datasets_dir) hiç düşülmez.
+    assert_inside_project(run_dir, "run klasörü")
+    assert_inside_project(DATA_YAML, "veri yaml")
     state = checkpoint_state(last) if (args.resume and last.exists()) else "none"
+    if state == "resumable" and not checkpoint_paths_ok(last):
+        raise SystemExit(f"[resume] {last} proje dışını gösteriyor; güvenlik için durduruldu. Silip baştan eğitin.")
     if state == "resumable":
         print(f"[resume] {last}")
         resumed = True
-        YOLO(str(last)).train(resume=True)
+        model = YOLO(str(last))
+        model.train(resume=True, data=str(DATA_YAML), save_dir=str(run_dir))
+        assert_inside_project(model.trainer.save_dir, "ultralytics save_dir")
     elif state == "finished" and (run_dir / "weights" / "best.pt").exists():
         # Bitmiş eğitimin last.pt'si optimizer'sız (stripped) olur; ultralytics bu durumda resume yerine
         # VARSAYILAN ayarlarla yeni eğitim başlatır. Bu yüzden eğitimi atlıyoruz.
@@ -174,7 +197,7 @@ def main() -> None:
         add_timing_callbacks(model, run_dir)
         aug = proto["augmentation"]["yolo"]
         model.train(
-            data=str(ROOT / "data" / "yolo" / "lgg_seg.yaml"),
+            data=str(DATA_YAML),
             epochs=epochs,
             batch=batch,
             imgsz=ycfg["imgsz"],
@@ -196,6 +219,7 @@ def main() -> None:
             augmentations=[],  # ultralytics'in varsayılan albumentations eklerini (Blur, CLAHE, ...) kapat
             **aug,
         )
+        assert_inside_project(model.trainer.save_dir, "ultralytics save_dir")
     dt = time.time() - t0
     if state == "finished":
         dt = 0.0

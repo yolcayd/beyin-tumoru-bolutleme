@@ -43,8 +43,10 @@ def load_model(weights: Path):
 
 def predict_kwargs(device: str) -> dict:
     th = load_protocol()["thresholds"]
+    # save=False: ultralytics diske hiçbir şey yazmaz; yine de project/name proje içine sabitlenir ki
+    # global ayarlardaki runs_dir'e (başka proje) asla düşülmesin.
     return dict(imgsz=256, conf=th["yolo_conf"], retina_masks=th["yolo_retina_masks"], device=device,
-                verbose=False)
+                verbose=False, save=False, project=str(ROOT / "runs"), name="predict_unused", exist_ok=True)
 
 
 def main() -> None:

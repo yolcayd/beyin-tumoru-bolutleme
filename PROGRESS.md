@@ -364,3 +364,42 @@ yapılmadı; uydurma bilgi eklenmedi.
 **KARAR — slayt dağılımı:** 12 slayt; her üye kendi yöntem/sonuç slaytlarını ve ortak slaytların yarısını anlatıyor.
 
 **Sonraki adım:** Kullanıcı incelemesi, literatür doğrulaması, push (SABAH ÖZETİ'ne bakın).
+
+---
+
+## Sabah kontrolü — yeniden başlatma sonrası (2026-12-02 09:15 – 09:45)
+
+**Bağlam:** Kullanıcı, gece 3–4 civarı Windows güncellemesinin bilgisayarı yeniden başlattığını ve eğitimin yarıda
+kaldığını düşünerek kontrol istedi.
+
+**Bulgular**
+- Sistem olay günlüğü: yeniden başlatma **05:29:52**'de (olay 1074, TrustedInstaller, Windows 11 26H2 güncellemesi),
+  düzenli kapanış (6006); ani güç kesilmesi (41/6008) yok.
+- Gece hattı **02:54:18**'de 5/5 model DONE ile bitmişti; Faz 4–6 `claude` çağrısı **03:07:21**'de çıkış kodu 0 ile
+  bitti (commit'ler 02:57, 03:03, 03:07). Yeniden başlatmadan etkilenen eğitim yok.
+- Bütünlük kontrolü (CPU'da, GPU kullanılmadan): 10 checkpoint'in hepsi `torch.load` ile açıldı, hiçbirinde
+  NaN/Inf tensör yok; YOLO best/last optimizer'sız (tamamlanmış), U-Net last.pth epoch 22 / 33. Her modelin
+  681 test tahmini mevcut.
+- **KARAR:** Kesilen model olmadığı için hiçbir checkpoint silinmedi ve `run_overnight.py` yeniden başlatılmadı
+  (çalıştırılsaydı 5 modeli DONE diye atlayacaktı). Sondaki claude çağrısı için zaten `--no-claude` bayrağı var;
+  ileride yeniden çalıştırma gerekirse `python scripts/run_overnight.py --no-claude` kullanılmalı.
+
+**YOLO yol güvenliği (CARLA olayının tekrarını önlemek için)**
+- `common/utils.py`: `assert_inside_project()` eklendi.
+- `train_yolo.py`: yeni eğitim zaten `data`/`project`/`name` mutlak proje yollarıyla çağrılıyordu. Açık kalan yer
+  resume yoluydu (ultralytics checkpoint içindeki yolları kullanır): artık resume'a `data` ve `save_dir` açıkça
+  veriliyor, checkpoint'teki `data/save_dir/project` proje dışını gösteriyorsa resume reddediliyor, eğitim sonrası
+  `trainer.save_dir` proje içinde mi kontrol ediliyor. Ön eğitimli ağırlık indirmesi tam yolla
+  `runs/pretrained/`'a yapılıyor (çalışma dizinine değil).
+- `predict_yolo.py`: `save=False` ve proje içi `project/name` açıkça veriliyor (diske yazılmıyor; doğrulandı).
+- Global ultralytics ayarlarına dokunulmadı.
+
+**CARLA klasörleri:** `C:\projeler\carla-v2i-yaya-uyari\runs\segment\train` ve `C:\projeler\datasets\coco8-seg`
+dün gece 01:11'de dry-run tarafından oluşturulmuş ve aynı gece (~01:14) silinmişti; bu sabah ikisi de yok.
+`C:\projeler` altında (CARLA `.git` ve `data/processed_ext` hariç) 00:55–05:00 arasında değişen tek şey, silme
+işleminin mtime'ını güncellediği iki üst klasör (`C:\projeler`, `carla-v2i-yaya-uyari`, 01:14:41). Silinecek
+başka iz yok; hiçbir şey silinmedi. CARLA'nın kendi gece çıktıları (`data/processed_ext/*`, 23:14–00:53) bize ait
+değil, dokunulmadı.
+
+**Sonraki adım:** Faz 4–6 gece otomatik çalıştı (commit c11f0e2, 854e3a1, 039cb1c). Kullanıcıyla birlikte
+gözden geçirilecek; benchmark'ın GPU boşken yeniden ölçülüp ölçülmeyeceğine kullanıcı karar verecek.
