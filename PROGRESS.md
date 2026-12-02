@@ -1,5 +1,57 @@
 # PROGRESS — İlerleme günlüğü
 
+## ☀️ SABAH ÖZETİ (2026-12-02, Faz 4–6 sonrası)
+
+**Ne bitti:** Faz 0–6 tamamlandı. Gece eğitimi 01:28–02:54 arasında sorunsuz bitti (**5/5 model**, hepsi erken
+durdurmayla; hiçbir logda hata yok). Sonuç tabloları, figürler, istatistik, hata analizi, ilerleme raporu, sunum
+taslağı ve README hazır. Push yapılmadı.
+
+**Sonuç tablosu** (test: 17 hasta, 681 kesit, 240 tümörlü; tümörlü kesitlerde ortalama ± std; tek seed)
+
+| Model | Dice | IoU | Precision | Recall | HD95 (px) | Hasta 3B Dice | ms/görüntü | Param (M) |
+|---|---|---|---|---|---|---|---|---|
+| YOLOv8s-seg | 0.768 ± 0.277 | 0.682 | 0.764 | 0.796 | 8.85 | 0.844 | **7.37** | 11.79 |
+| YOLO11s-seg | 0.745 ± 0.316 | 0.668 | 0.731 | 0.778 | 8.88 | **0.859** | 8.42 | 10.08 |
+| YOLO26s-seg | **0.785 ± 0.256** | **0.699** | 0.774 | **0.821** | **8.44** | 0.857 | 9.32 | 11.43 |
+| U-Net+EfficientNet-B0 | 0.759 ± 0.275 | 0.669 | 0.776 | 0.786 | 9.25 | 0.851 | 8.56 | **6.25** |
+| U-Net+ResNet-50 | 0.757 ± 0.302 | 0.679 | **0.792** | 0.776 | 9.10 | 0.830 | 7.59 | 32.52 |
+
+Kalın: sütundaki en iyi değer. Ana modeller arasında anlamlı fark yok (Wilcoxon, hasta düzeyi p = 0.28).
+
+**Öne çıkanlar**
+- Tümör boyutu baskın etken: küçük (< 500 px) Dice 0.41–0.47, büyük (≥ 2000 px) 0.89–0.91.
+- YOLO11s-seg iki hastada 5 büyük tümörlü kesiti tamamen kaçırdı (tespit güveni < 0.25 → maske yok);
+  U-Net+EffB0'de böyle bir kaçırma yok.
+- U-Net+ResNet-50 tek hastada (TCGA_DU_7306) 3B Dice 0.19 → hasta ortalaması 0.83 (medyan 0.87).
+
+**Engeller:** Yok (bloklayan hata yok). Dikkat edilecekler (Faz 4 notları):
+- U-Net'ler çok erken durdu (EffB0 en iyi epoch 7, 22 epoch'ta durdu). Kosinüs takvimi 80 epoch'a kurulu olduğundan
+  öğrenme oranı durduğunda hâlâ başlangıcın %84'ü (EffB0) / %65'i (ResNet-50) idi. Muhtemelen eksik eğitildiler. Protokol sabit olduğu için yeniden eğitilmedi.
+- Literatür tablosundaki 4 çalışmanın ayrım yöntemi ve tam künyesi bilinmiyor; raporda "belirtilmemiş/doğrulanmalı"
+  yazıldı.
+
+**Kullanıcının yapması gerekenler**
+1. `reports/ilerleme_raporu.md` ve `reports/sunum_taslagi.md` dosyalarını gözden geçirin; literatür tablosunu
+   makalelerden doğrulayın (§8) ve tam künyeleri ekleyin.
+2. Ekip kararı: (a) ek seed'ler (≈ 1.5 saat/seed), (b) U-Net erken durdurma ile kosinüs süresinin uyumu,
+   (c) YOLO güven eşiğinin doğrulama kümesinde ayarlanması. Bunlar protokol değişikliği olduğu için uygulanmadı.
+3. GitHub'a **private** repo olarak gönderme (henüz remote yok, dal adı `master`):
+   ```bash
+   # Seçenek A — GitHub CLI ile (gh auth login yapılmış olmalı)
+   gh repo create beyin-tumoru-bolutleme --private --source . --remote origin
+   git push -u origin master
+
+   # Seçenek B — web arayüzü: github.com/new → ad: beyin-tumoru-bolutleme, Private, README EKLEMEYİN
+   git remote add origin https://github.com/<kullanici-adi>/beyin-tumoru-bolutleme.git
+   git push -u origin master
+   # Ardından Settings → Collaborators ile Nevin Çavuşoğlu'nu ekleyin.
+   ```
+   Depoya veri, ağırlık, `runs/`, `predictions/`, `logs/`, `.venv/` ve `FAZLAR.md` girmez (`.gitignore`; kontrol edildi:
+   depo ≈ 6 MB). İstenirse `git branch -m master main` ile dal adı değiştirilebilir (push'tan önce).
+4. İsteğe bağlı disk temizliği: `data/raw/archive/` (kullanılmayan ikinci veri kopyası, ≈ 1 GB, OneDrive'da).
+
+---
+
 ## Faz 0 — Ortam kurulumu (2026-12-02 00:31 – 00:42)
 
 **Yapılanlar**
@@ -291,3 +343,24 @@ anlamlı değil.
 seed'e dayanıyor.
 
 **Sonraki adım:** Faz 6 — ilerleme raporu, sunum taslağı, README.
+
+## Faz 6 — İlerleme raporu ve sunum taslağı (2026-12-02 03:25 – 03:45)
+
+**Yapılanlar**
+- `reports/ilerleme_raporu.md`: amaç, veri ve hasta bazlı ayrım (sayılarla), ortak protokol, YOLO tarafı (Nevin:
+  etiket dönüşümü ve doğruluğu, 3 sürüm), U-Net tarafı (Yusuf: 2 kodlayıcı), ön sonuç tablosu ve figürler, ilk
+  bulgular, literatürle konumlandırma, sınırlılıklar, kalan adımlar.
+- `reports/sunum_taslagi.md`: 12 slayt; her slaytta başlık, 4 madde, figür yolu, konuşmacı notu ve anlatan kişi
+  (Nevin 6, Yusuf 6).
+- `README.md`: kurulum, veri indirme, hattı sırayla yeniden üretme komutları, sonuç tablosu, ekip ve görev
+  dağılımı, veri seti atfı.
+- PROGRESS.md başına SABAH ÖZETİ eklendi.
+
+**KARAR — literatür tablosu:** FAZLAR.md'de verilen dört skor (Chen & Quan 2024 Dice 0.918; Yadav vd. 2024 Dice
+0.939; Hang vd. 2026 maske mAP@0.5 0.806; Asiri vd. 2023 Dice 0.95) olduğu gibi kullanıldı. Bu çalışmaların ayrım
+yöntemi, model ayrıntısı ve tam künyesi doğrulanamadığı için "belirtilmemiş/doğrulanmalı" yazıldı. Web'de arama
+yapılmadı; uydurma bilgi eklenmedi.
+
+**KARAR — slayt dağılımı:** 12 slayt; her üye kendi yöntem/sonuç slaytlarını ve ortak slaytların yarısını anlatıyor.
+
+**Sonraki adım:** Kullanıcı incelemesi, literatür doğrulaması, push (SABAH ÖZETİ'ne bakın).
