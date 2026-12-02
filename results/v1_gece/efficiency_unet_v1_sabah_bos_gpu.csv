@@ -1,0 +1,3 @@
+model_id,family,params_M,gflops,ms_per_image_mean,ms_per_image_std,ms_per_image_median,fps,n_images,warmup,batch,precision,device,gpu,torch,os,cpu,measured_at
+unet_effb0_v1,unet,6.251,6.02,9.999,2.447,8.889,100.0,681,20,1,fp32,cuda,NVIDIA GeForce RTX 4050 Laptop GPU,2.11.0+cu128,Windows 11 (10.0.26200),12th Gen Intel(R) Core(TM) i7-12650H,2026-12-02 09:56
+unet_resnet50_v1,unet,32.521,21.41,7.567,1.696,6.843,132.1,681,20,1,fp32,cuda,NVIDIA GeForce RTX 4050 Laptop GPU,2.11.0+cu128,Windows 11 (10.0.26200),12th Gen Intel(R) Core(TM) i7-12650H,2026-12-02 09:56

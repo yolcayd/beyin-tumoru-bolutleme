@@ -403,3 +403,52 @@ değil, dokunulmadı.
 
 **Sonraki adım:** Faz 4–6 gece otomatik çalıştı (commit c11f0e2, 854e3a1, 039cb1c). Kullanıcıyla birlikte
 gözden geçirilecek; benchmark'ın GPU boşken yeniden ölçülüp ölçülmeyeceğine kullanıcı karar verecek.
+
+---
+
+## Benchmark yeniden ölçümü (2026-12-02 ~09:50)
+
+- Gece sonuçları (tüm `results/` içeriği, rapor ve sunum taslağı) `results/v1_gece/` altına kopyalandı; v1 U-Net
+  ağırlıkları/tahminleri `runs/<model>_v1/`, `predictions/<model>_v1/`, logları `logs/v1_gece/` altına taşındı.
+- GPU boş (%0, 0 MiB, 32 °C). Önce 5 modelin tam benchmark'ı bir kez ısınma turu olarak çalıştırılıp atıldı, sonra
+  3 YOLO ölçüldü (`results/efficiency.csv`); U-Net v1 ağırlıklarının ölçümü
+  `results/v1_gece/efficiency_unet_v1_sabah_bos_gpu.csv` (U-Net'ler v2 ile yeniden ölçülecek).
+
+| Model | Gece (eğitimden hemen sonra) ms | Sabah (boş GPU) ms ± std |
+|---|---|---|
+| YOLO11s-seg | 8.42 | 11.46 ± 3.06 |
+| YOLOv8s-seg | 7.37 | 9.24 ± 2.88 |
+| YOLO26s-seg | 9.32 | 12.69 ± 3.23 |
+| U-Net+EffB0 (v1) | 8.56 | 10.00 ± 2.45 |
+| U-Net+ResNet-50 (v1) | 7.59 | 7.57 ± 1.70 |
+
+**Gözlem:** Sabah ölçümleri daha yavaş ve daha dağınık. Prizde (pil durumu 2 = AC), güç planı "Office". Gece makine
+boştayken sabah kullanıcı oturumu açık (Chrome, VS Code, ses servisi CPU kullanıyor). batch=1 ölçümünde CPU tarafı
+(YOLO'da letterbox/NMS/maske üretimi, U-Net'te tensör dönüşümü) belirleyici olduğu için CPU yükü YOLO'yu daha çok
+etkiliyor. ms/görüntü ±2–3 ms belirsizlikle okunmalı. Kesin sıralama için ölçümün arka plan uygulamaları
+kapalıyken tekrarlanması önerilir (raporda sınırlılık olarak yazılacak).
+
+## PROTOKOL DEĞİŞİKLİĞİ — U-Net erken durdurma (v2, 2026-12-02 ~10:00, kullanıcı onayıyla)
+
+**Teşhis (v1 history.csv):**
+- Kod hatası yok: doğrulama `model.eval()` + değerlendirme dönüşümleriyle, eşiklenmiş Dice (`common/metrics.py` ile
+  aynı tanım) üzerinden yapılıyor.
+- Aşırı öğrenme yok: eğitim kaybı sürekli düşüyor (EffB0 0.18 → 0.10, ResNet-50 0.27 → 0.13), doğrulama kaybı
+  yükselme eğilimi göstermiyor (EffB0 son 5 ort. 0.130; en iyi 0.117).
+- Sorun doğrulama Dice'ının gürültüsü: epoch 7'den sonra EffB0 0.71–0.82 (std 0.029, ardışık epoch farkı medyan 0.027),
+  ResNet-50 0.59–0.79 (std 0.053, tek epoch'ta 0.20'ye varan düşüş; düşüşler doğrulama kaybı sıçramalarıyla eş zamanlı).
+  EffB0'nin "en iyi" epoch'u (0.816) plato ortalamasının (0.775) ~1.4 std üstünde, yani şanslı bir tepe.
+- Neden: LR hiç azalmadı. Kosinüs T_max=80 olduğu için durduklarında LR başlangıcın %84'ü (EffB0) / %65'i (ResNet-50)
+  idi; yüksek sabit LR'de ağırlıklar epoch'tan epoch'a salınıyor. Sabır 15 bu gürültüde dolup eğitimi kesti.
+
+**Değişiklik (kullanıcının varsayılan önerisi; teşhis bunu destekliyor):**
+- İlk **40 epoch erken durdurma yok**, sonra **sabır 30** (v1: sabır 15, alt sınır yok).
+- Kosinüs: `T_max = toplam epoch` (= `train_budget.yaml`, 80), `eta_min = 0`. Eğitim artık en az 40 epoch, pratikte
+  büyük olasılıkla 80'e yakın koşacağı için LR gerçekten sıfıra iniyor. Durma ancak en iyi epoch ≤ 50 ise mümkün.
+- Seçim ölçütü değişmedi: en iyi doğrulama Dice'ı (tümörlü kesitler).
+- Dosyalar: `configs/protocol.yaml` (`early_stopping_patience: 30`, `early_stopping_min_epochs: 40`,
+  `protocol_version: v2`), `CLAUDE.md`, `unet_yusuf_olcay_dirik/train_unet.py` (`should_stop`), `train_info.json`'a
+  protokol sürümü ve son LR yazılıyor. `run_overnight.py`'ye `--no-benchmark` eklendi.
+- **YOLO'ya dokunulmadı.** Sınırlılık olarak raporda kalıyor: YOLO en iyi checkpoint'i ultralytics fitness'ına
+  (ağırlıklı mAP) göre, U-Net doğrulama Dice'ına göre seçiyor; YOLO patience 20, U-Net v2 kuralı farklı.
+- Doğrulama: `should_stop` 6 senaryoda kontrol edildi; CPU'da 2 epoch'luk küçük eğitim sorunsuz (final_lr=0).

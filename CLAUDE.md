@@ -48,7 +48,8 @@ beyin-tumoru-bolutleme/
   hsv_h=0, hsv_s=0, hsv_v=0, translate=0.0, scale=0.0, shear=0, perspective=0`.
 - **Normalizasyon:** U-Net'te ImageNet ortalama/std; YOLO kendi içinde /255 yapar. Bu fark raporda belirtilir.
 - **Eğitim:** `seed=42`. U-Net: Dice + BCE kaybı, AdamW lr=3e-4, weight_decay=1e-4, cosine azalma, batch 16,
-  en iyi **doğrulama Dice** checkpoint'i saklanır, erken durdurma sabrı 15. YOLO: önceden eğitilmiş COCO ağırlıkları
+  en iyi **doğrulama Dice** checkpoint'i saklanır; erken durdurma ilk 40 epoch yok, sonra sabır 30; kosinüs
+  T_max = toplam epoch (protokol v2, 2026-12-02; v1'de sabır 15 idi, bkz. PROGRESS.md "PROTOKOL DEĞİŞİKLİĞİ"). YOLO: önceden eğitilmiş COCO ağırlıkları
   (`yolo11s-seg.pt`, `yolov8s-seg.pt`, `yolo26s-seg.pt`), `imgsz=256`, batch 16, `patience=20`, `best.pt` kullanılır.
   Epoch sayıları `configs/train_budget.yaml` dosyasından gelir.
 - **Tahmini ikili maskeye çevirme:** U-Net: sigmoid > 0.5. YOLO: `conf>=0.25`, `retina_masks=True`,

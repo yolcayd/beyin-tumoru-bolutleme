@@ -52,9 +52,13 @@ training:
     optimizer: adamw
     lr: 3.0e-4
     weight_decay: 1.0e-4
-    scheduler: cosine
+    scheduler: cosine          # CosineAnnealingLR, T_max = epochs (train_budget.yaml), eta_min = 0
     batch: 16
-    early_stopping_patience: 15
+    # PROTOKOL DEĞİŞİKLİĞİ v2 (2026-12-02): v1'de sabır 15 idi; doğrulama Dice'ı gürültülü olduğu için U-Net'ler
+    # LR daha hiç azalmadan (epoch 22/33) durdu. v2: ilk 40 epoch erken durdurma yok, sonra sabır 30.
+    early_stopping_patience: 30
+    early_stopping_min_epochs: 40
+    protocol_version: v2
     select_metric: val_dice_tumor_slices
   yolo:
     imgsz: 256

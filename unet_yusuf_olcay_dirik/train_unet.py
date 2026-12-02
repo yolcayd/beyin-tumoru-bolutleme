@@ -2,7 +2,8 @@
 
 smp.Unet (efficientnet-b0 / resnet50, ImageNet), Dice + BCE (eşit), AdamW lr=3e-4 wd=1e-4, kosinüs azalma,
 CUDA'da AMP. Her epoch doğrulama Dice'ı (yalnızca tümörlü doğrulama kesitleri, kesit başına ortalama).
-En iyi -> best.pth, her epoch -> last.pth, erken durdurma sabrı 15. history.csv, train_info.json.
+En iyi -> best.pth, her epoch -> last.pth. Erken durdurma (protokol v2): ilk 40 epoch yok, sonra sabır 30;
+kosinüs takvimi T_max = toplam epoch. history.csv, train_info.json.
 
 Örnek:
   python unet_yusuf_olcay_dirik/train_unet.py --model unet_effb0 --epochs 40
@@ -64,6 +65,12 @@ class DiceBCELoss(torch.nn.Module):
 
     def forward(self, logits, target):
         return self.dice(logits, target) + self.bce(logits, target)
+
+
+def should_stop(epochs_done: int, bad_epochs: int, ucfg: dict) -> bool:
+    """Erken durdurma: en az `early_stopping_min_epochs` epoch tamamlanmadan durma; sonra sabır dolunca dur."""
+    return (epochs_done >= int(ucfg.get("early_stopping_min_epochs", 0))
+            and bad_epochs >= int(ucfg["early_stopping_patience"]))
 
 
 @torch.no_grad()
@@ -138,7 +145,7 @@ def main() -> None:
     t0 = time.time()
     stopped_early = False
     for epoch in range(start_epoch, epochs + 1):
-        if bad_epochs >= ucfg["early_stopping_patience"]:
+        if should_stop(epoch - 1, bad_epochs, ucfg):
             stopped_early = True
             break
         model.train()
@@ -183,7 +190,7 @@ def main() -> None:
               f"val_dice_tumor={v['val_dice_tumor']:.4f} val_dice_all={v['val_dice_all']:.4f} "
               f"lr={lr:.2e} süre={row['epoch_time_sec']:.1f}s{' *' if improved else ''}", flush=True)
     else:
-        stopped_early = bad_epochs >= ucfg["early_stopping_patience"] and len(history) < epochs
+        stopped_early = False  # döngü sonuna kadar koştu
 
     total = prev_time + time.time() - t0
     hist = pd.DataFrame(history)
@@ -193,7 +200,10 @@ def main() -> None:
                 early_stopped=bool(stopped_early or len(hist) < epochs),
                 best_epoch=int(best_row["epoch"]) if best_row is not None else None,
                 best_val_dice_tumor=float(best) if best_row is not None else None,
-                train_time_sec=round(total, 1),
+                train_time_sec=round(total, 1), protocol_version=ucfg.get("protocol_version", "v1"),
+                early_stopping_patience=int(ucfg["early_stopping_patience"]),
+                early_stopping_min_epochs=int(ucfg.get("early_stopping_min_epochs", 0)),
+                final_lr=float(opt.param_groups[0]["lr"]),
                 sec_per_epoch=round(float(hist["epoch_time_sec"].mean()), 1) if len(hist) else None)
     write_json(info, run_dir / "train_info.json")
     print(json.dumps(info, ensure_ascii=False))

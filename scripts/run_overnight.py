@@ -11,6 +11,7 @@ Her model: eğit -> test tahmini -> evaluate -> benchmark (her adım ayrı alt s
 Kullanım:
   python scripts/run_overnight.py                # gerçek gece çalışması (epoch'lar configs/train_budget.yaml)
   python scripts/run_overnight.py --dry-run      # her adım 1 epoch, fraction 0.02; claude çağrısı YOK
+  python scripts/run_overnight.py --models unet_effb0 unet_resnet50 --no-claude --no-benchmark
 """
 from __future__ import annotations
 
@@ -117,8 +118,9 @@ def run_model(ctx: Ctx, mid: str) -> str:
     else:
         train = cmd_train(mid, rn, resume=resume)
     steps = [("train", train), ("predict", cmd_predict(mid, rn, rn)),
-             ("evaluate", cmd_evaluate([rn], ctx.results if ctx.dry else None)),
-             ("benchmark", cmd_benchmark([rn], ctx.results if ctx.dry else None))]
+             ("evaluate", cmd_evaluate([rn], ctx.results if ctx.dry else None))]
+    if not ctx.no_benchmark:  # --no-benchmark: hız ölçümü tüm eğitim bitince boş GPU'da ayrıca yapılır
+        steps.append(("benchmark", cmd_benchmark([rn], ctx.results if ctx.dry else None)))
     ctx.status_write(f"- {now()} | **{mid}** | başladı{' (devam/resume)' if resume else ''}")
     for step, cmd in steps:
         log = ctx.logs / f"{rn}_{step}.log"
@@ -204,9 +206,11 @@ def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--dry-run", action="store_true")
     ap.add_argument("--models", nargs="+", default=ORDER_OVERNIGHT)
-    ap.add_argument("--no-claude", action="store_true")
+    ap.add_argument("--no-claude", action="store_true", help="sondaki Faz 4–6 claude çağrısını yapma")
+    ap.add_argument("--no-benchmark", action="store_true", help="model başına benchmark adımını atla")
     args = ap.parse_args()
     ctx = Ctx(args.dry_run)
+    ctx.no_benchmark = args.no_benchmark
     ctx.logs.mkdir(parents=True, exist_ok=True)
     prevent_sleep()
     (ctx.logs / "overnight.pid").write_text(str(os.getpid()), encoding="utf-8")

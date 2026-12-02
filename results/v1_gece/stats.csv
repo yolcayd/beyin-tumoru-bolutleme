@@ -1,0 +1,9 @@
+level,group,model_a,model_b,n_pairs,n_nonzero_diff,mean_a,mean_b,median_a,median_b,mean_diff_a_minus_b,median_diff_a_minus_b,n_a_better,n_b_better,wilcoxon_W,p_value,p_holm,significant_0.05_holm
+hasta 3B Dice,ana modeller (YOLO vs U-Net),yolo11s_seg,unet_effb0,17,17,0.85851,0.85136,0.87512,0.86223,0.00715,0.00993,10,7,53.0,0.28416,0.85249,False
+hasta 3B Dice,YOLO sürüm (Nevin),yolov8s_seg,yolo11s_seg,17,17,0.84357,0.85851,0.86586,0.87512,-0.01494,-0.01298,6,11,45.0,0.14543,0.58173,False
+hasta 3B Dice,YOLO sürüm (Nevin),yolo26s_seg,yolo11s_seg,17,17,0.85742,0.85851,0.85181,0.87512,-0.00109,0.00012,9,8,74.0,0.92651,0.92651,False
+hasta 3B Dice,U-Net kodlayıcı (Yusuf),unet_resnet50,unet_effb0,17,17,0.83014,0.85136,0.87023,0.86223,-0.02122,0.00938,10,7,56.0,0.35287,0.85249,False
+kesit Dice (tümörlü),ana modeller (YOLO vs U-Net),yolo11s_seg,unet_effb0,240,225,0.74452,0.75942,0.88356,0.8612,-0.0149,0.00157,125,100,10787.0,0.04886,0.14659,False
+kesit Dice (tümörlü),YOLO sürüm (Nevin),yolov8s_seg,yolo11s_seg,240,223,0.7676,0.74452,0.88384,0.88356,0.02308,0.0,115,108,12262.5,0.81515,1.0,False
+kesit Dice (tümörlü),YOLO sürüm (Nevin),yolo26s_seg,yolo11s_seg,240,225,0.78533,0.74452,0.88577,0.88356,0.04081,0.0,108,117,12506.0,0.83269,1.0,False
+kesit Dice (tümörlü),U-Net kodlayıcı (Yusuf),unet_resnet50,unet_effb0,240,224,0.75668,0.75942,0.88932,0.8612,-0.00274,0.00831,138,86,8671.0,5e-05,0.00021,True
