@@ -1,6 +1,6 @@
 # Gece eğitimi durumu
 
-Üretim: 2026-12-02 11:37 (`scripts/summarize_results.py`). Kaynak: `logs/overnight_status.md`, `logs/<model>_<adım>.log`, `runs/<model>/train_info.json`.
+Üretim: 2026-12-02 16:59 (`scripts/summarize_results.py`). Kaynak: `logs/overnight_status.md`, `logs/<model>_<adım>.log`, `runs/<model>/train_info.json`.
 
 | Model | Durum | Epoch (tamamlanan / bütçe) | Erken durdu | En iyi epoch | En iyi doğrulama skoru | Eğitim süresi | s/epoch | Test tahmini | Hata |
 |---|---|---|---|---|---|---|---|---|---|

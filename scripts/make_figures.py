@@ -226,7 +226,7 @@ def speed_accuracy() -> None:
     ef = pd.read_csv(RESULTS / "efficiency.csv").set_index("model_id")
     fig, ax = plt.subplots(figsize=(7, 4.6))
     offsets = {"yolov8s_seg": (8, -14), "yolo11s_seg": (8, -4), "yolo26s_seg": (8, 4),
-               "unet_effb0": (8, 6), "unet_resnet50": (-24, -34)}
+               "unet_effb0": (10, -2), "unet_resnet50": (-22, 30)}
     for m in ORDER_TABLE:
         x, y, p = ef.loc[m, "ms_per_image_mean"], ms.loc[m, "dice_mean"], ef.loc[m, "params_M"]
         ax.scatter(x, y, s=p * 22, color=MODEL_COLORS[m], marker=MODEL_MARKERS[m], alpha=0.85,
@@ -236,8 +236,8 @@ def speed_accuracy() -> None:
     ax.set(xlabel="Çıkarım süresi (ms/görüntü, batch=1, RTX 4050 Laptop, FP32)",
            ylabel="Dice (tümörlü kesitler, ortalama)",
            title="Hız – doğruluk dengesi (nokta alanı ∝ parametre sayısı)")
-    ax.set_xlim(6.8, 10.4)
-    ax.set_ylim(0.735, 0.795)
+    ax.set_xlim(6.2, 10.4)
+    ax.set_ylim(0.735, 0.80)
     fig.text(0.5, -0.02, "Daire: YOLO ailesi, kare: U-Net ailesi. Süre: girdi görüntüsü → ikili maske "
              "(ön/son işleme dahil), 681 test kesiti ortalaması.", ha="center", fontsize=7.5, color=TEXT2)
     fig.tight_layout()

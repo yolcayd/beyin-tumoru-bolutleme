@@ -22,4 +22,4 @@
 
 Test Dice farkı (v2 − v1): U-Net+EffB0 +0.0343, U-Net+R50 +0.0210 (tek seed; küçük farklar seed gürültüsü içinde kalabilir).
 
-Üretim: 2026-12-02 11:37 (`scripts/summarize_results.py`).
+Üretim: 2026-12-02 16:59 (`scripts/summarize_results.py`).

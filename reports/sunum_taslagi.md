@@ -92,7 +92,7 @@ YOLO11s önde). Tek seed; farklar istatistiksel olarak anlamlı değil. Kutu gra
 **Anlatan:** Nevin Çavuşoğlu
 - YOLO26s-seg YOLO'lar içinde kesit düzeyinde en iyi (Dice 0.785, tüm modellerde en yüksek Recall 0.821, YOLO'lar içinde en az boş tahmin: 19/240)
 - YOLO11s-seg hasta 3B Dice'ta en iyi (0.859), ama 33 tümörlü kesitte hiç tahmin yok
-- YOLOv8s-seg en hızlı YOLO (9.2 ms); YOLO26s en yavaş (12.7 ms) — ölçüm CPU yüküne duyarlı (Slayt 11)
+- YOLOv8s-seg en hızlı YOLO (7.0 ms); YOLO26s en yavaş (9.8 ms) — beş model tek oturumda ölçüldü (Slayt 11)
 - Hasta düzeyinde sürümler arası fark anlamlı değil (p = 0.15 ve 0.93)
 
 **Figür:** `results/figures/yolo_versions.png`
@@ -105,7 +105,7 @@ Daha yeni sürüm her zaman daha iyi değil.
   hasta p = 0.64)
 - EffB0 daha az tümörlü kesiti kaçırıyor (12 vs 19), ama tümörsüz kesitte daha çok yanlış pozitif (%5.7 vs %1.1)
 - Hasta 3B Dice neredeyse aynı (0.856 vs 0.854); v1'de ResNet-50'nin 0.19 aldığı TCGA_DU_7306 v2'de 0.73
-- Verimlilik: EffB0 6.0 GFLOPs, ResNet-50 21.4 GFLOPs, ama ResNet-50 GPU'da daha hızlı (7.4 vs 9.1 ms)
+- Verimlilik: EffB0 6.0 GFLOPs, ResNet-50 21.4 GFLOPs, ama ResNet-50 GPU'da daha hızlı (6.7 vs 8.4 ms)
 
 **Figür:** `results/figures/unet_encoders.png`
 **Konuşmacı notu:** v1'de ResNet-50'yi aşağı çeken aykırı hastanın uzun eğitimle düzeldiğini söyle; v1'de kesit
@@ -133,8 +133,8 @@ TCGA_DU_7306 kesit 16'yı yalnızca YOLO11s buluyor.
 
 **Figür:** `results/figures/error_examples.png`, `results/figures/speed_accuracy.png`
 **Konuşmacı notu:** Örnek tabanlı ve piksel tabanlı yaklaşımların hata mekanizması farkını vurgula. Bu, YOLO güven
-eşiğinin doğrulama kümesinde ayarlanması fikrine götürür (test kümesine dokunmadan). Hız notu: batch=1'de süre
-CPU yüküne duyarlı; YOLO'lar ölçümde ≈ 3 ms std ile daha dağınık çıktı, sunum öncesi yeniden ölçülecek.
+eşiğinin doğrulama kümesinde ayarlanması fikrine götürür (test kümesine dokunmadan). Hız notu: beş model boş
+GPU'da tek oturumda ölçüldü (6.7–9.8 ms); tekrar ölçümde ortalamalar 0.25 ms'den az değişti.
 
 ## Slayt 12 — Literatür, sınırlılıklar ve sonraki adımlar
 **Anlatan:** Yusuf Olcay Dirik

@@ -1,6 +1,6 @@
 model_id,family,params_M,gflops,ms_per_image_mean,ms_per_image_std,ms_per_image_median,fps,n_images,warmup,batch,precision,device,gpu,torch,os,cpu,measured_at
-yolo11s_seg,yolo,10.083,5.29,11.465,3.062,10.5,87.2,681,20,1,fp32,cuda,NVIDIA GeForce RTX 4050 Laptop GPU,2.11.0+cu128,Windows 11 (10.0.26200),12th Gen Intel(R) Core(TM) i7-12650H,2026-12-02 09:56
-yolov8s_seg,yolo,11.79,6.43,9.242,2.877,8.206,108.2,681,20,1,fp32,cuda,NVIDIA GeForce RTX 4050 Laptop GPU,2.11.0+cu128,Windows 11 (10.0.26200),12th Gen Intel(R) Core(TM) i7-12650H,2026-12-02 09:56
-yolo26s_seg,yolo,11.434,5.94,12.694,3.232,11.584,78.8,681,20,1,fp32,cuda,NVIDIA GeForce RTX 4050 Laptop GPU,2.11.0+cu128,Windows 11 (10.0.26200),12th Gen Intel(R) Core(TM) i7-12650H,2026-12-02 09:56
-unet_effb0,unet,6.251,6.02,9.079,1.303,8.645,110.1,681,20,1,fp32,cuda,NVIDIA GeForce RTX 4050 Laptop GPU,2.11.0+cu128,Windows 11 (10.0.26200),12th Gen Intel(R) Core(TM) i7-12650H,2026-12-02 11:36
-unet_resnet50,unet,32.521,21.41,7.404,1.448,6.828,135.1,681,20,1,fp32,cuda,NVIDIA GeForce RTX 4050 Laptop GPU,2.11.0+cu128,Windows 11 (10.0.26200),12th Gen Intel(R) Core(TM) i7-12650H,2026-12-02 11:37
+yolov8s_seg,yolo,11.79,6.43,6.981,1.307,6.59,143.2,681,20,1,fp32,cuda,NVIDIA GeForce RTX 4050 Laptop GPU,2.11.0+cu128,Windows 11 (10.0.26200),12th Gen Intel(R) Core(TM) i7-12650H,2026-12-02 16:58
+yolo11s_seg,yolo,10.083,5.29,8.482,1.42,8.295,117.9,681,20,1,fp32,cuda,NVIDIA GeForce RTX 4050 Laptop GPU,2.11.0+cu128,Windows 11 (10.0.26200),12th Gen Intel(R) Core(TM) i7-12650H,2026-12-02 16:58
+yolo26s_seg,yolo,11.434,5.94,9.791,1.491,9.571,102.1,681,20,1,fp32,cuda,NVIDIA GeForce RTX 4050 Laptop GPU,2.11.0+cu128,Windows 11 (10.0.26200),12th Gen Intel(R) Core(TM) i7-12650H,2026-12-02 16:58
+unet_effb0,unet,6.251,6.02,8.397,1.39,7.988,119.1,681,20,1,fp32,cuda,NVIDIA GeForce RTX 4050 Laptop GPU,2.11.0+cu128,Windows 11 (10.0.26200),12th Gen Intel(R) Core(TM) i7-12650H,2026-12-02 16:58
+unet_resnet50,unet,32.521,21.41,6.744,1.089,6.309,148.3,681,20,1,fp32,cuda,NVIDIA GeForce RTX 4050 Laptop GPU,2.11.0+cu128,Windows 11 (10.0.26200),12th Gen Intel(R) Core(TM) i7-12650H,2026-12-02 16:58

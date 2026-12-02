@@ -494,3 +494,25 @@ güncellendi.
 Kullanıcı isteğiyle CLAUDE.md kuralı "commit'ten sonra `git push origin main`" olarak değişti.
 
 **Sonraki adım:** literatür doğrulaması, temiz koşulda hız ölçümü, ek seed'ler, YOLO eşik ayarı (doğrulamada).
+
+## 2026-12-02 17:20 — Faz 6: ortak bildiri taslağı, tek oturum hız ölçümü, literatür doğrulaması
+
+**Bildiri:** Hocanın IEEE kalıbıyla (`Bildiri-Yazim-Kalibi 07.10.2026.docx`, repoya eklenmedi) ortak bildiri
+taslağı `reports/bildiri/bildiri_taslagi.docx` (+ `.pdf`). Kalıbın stilleri, sütunları ve numaralandırması korundu;
+5 çizelge, 3 şekil, 3 denklem, 20 kaynak (IEEE). Tüm sayılar `results/` dosyalarından; hata analizi cümleleri
+per_slice CSV'lerinden tek tek doğrulandı. Açık kalan: yazarların e-posta/ORCID alanı.
+
+**Hız (yeniden ölçüm):** 17:00'de GPU boşken (işlemci yükü ≈ %10) beş model tek oturumda `common/benchmark.py`
+ile ölçüldü ve ölçüm tekrarlandı (fark < 0.25 ms, sıralama aynı). Yeni `results/efficiency.csv`:
+YOLOv8s 6.98, YOLO11s 8.48, YOLO26s 9.79, U-Net+EffB0 8.40, U-Net+ResNet-50 6.74 ms (std 1.1–1.5).
+Eski iki oturumlu ölçüm `results/efficiency_eski_iki_oturum.csv`. `summarize_results.py` ve `make_figures.py`
+yeniden çalıştırıldı (yalnızca hız sütunları ve tarih satırları değişti); `speed_accuracy.png` eksen/etiket
+konumları yeni aralığa göre düzeltildi. README, ilerleme raporu ve sunum taslağındaki hız değerleri güncellendi.
+
+**Literatür:** Künyeler yayıncı sayfaları/Crossref ile doğrulandı: Buda vd. 2019 (22×5 hasta ÇD, olgu başına
+Dice 0.82), Tamil Priya & Jagadeesan 2026 (Front. Neurol., hasta bazlı ÇD, U-Net 0.709; sızıntı vurgusu),
+Chen vd. 2024 (Technol. Health Care, U-Net++/EfficientNet, Dice 0.918), Asiri vd. 2023 (Life, DSC 0.95),
+Elsharkawy 2026 (YOLOv8 tabanlı LGG bölütleme). Chen ve Elsharkawy tam metinlerine erişilemedi (ayrım yöntemi
+doğrulanamadı); "Yadav 2024" ve "Hang 2026" eşleşen yayın bulunamadığı için çıkarıldı.
+
+**Sonraki adım:** e-posta/ORCID; ek seed'ler; YOLO güven eşiğinin doğrulama kümesinde ayarlanması (ekip kararı).

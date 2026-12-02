@@ -1,6 +1,6 @@
 # Hata analizi — ana modeller (YOLO11s-seg ve U-Net+EfficientNet-B0)
 
-Üretim: 2026-12-02 11:37 (`scripts/make_figures.py`). Test kümesi: 17 hasta, 681 kesit (240 tümörlü). Görsel: `results/figures/error_examples.png`.
+Üretim: 2026-12-02 17:00 (`scripts/make_figures.py`). Test kümesi: 17 hasta, 681 kesit (240 tümörlü). Görsel: `results/figures/error_examples.png`.
 
 **Hata türü tanımları** (tümörlü kesitler): *yanlış negatif* = tahmin boş ya da recall < 0.2 (precision ≥ 0.2); *yanlış pozitif* = precision < 0.2 (recall ≥ 0.2); *yanlış konum* = ikisi de < 0.2; *sınır hatası* = tahmin tümörle örtüşüyor ama kontur uyuşmuyor (recall ve precision ≥ 0.2). Tümörsüz kesitlerdeki yanlış pozitifler ayrıca sayılmıştır.
 

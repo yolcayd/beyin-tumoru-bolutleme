@@ -83,16 +83,17 @@ Tümörlü kesitlerde kesit başına ortalama ± std; hız batch=1, FP32, NVIDIA
 
 | Model | Dice | IoU | Precision | Recall | HD95 (px) | Hasta 3B Dice | ms/görüntü | Parametre (M) |
 |---|---|---|---|---|---|---|---|---|
-| YOLOv8s-seg | 0.7676 ± 0.2770 | 0.6817 | 0.7637 | 0.7957 | 8.85 | 0.8436 | 9.24 | 11.79 |
-| YOLO11s-seg | 0.7445 ± 0.3160 | 0.6676 | 0.7305 | 0.7777 | 8.88 | 0.8585 | 11.46 | 10.08 |
-| YOLO26s-seg | 0.7853 ± 0.2561 | 0.6987 | 0.7740 | 0.8212 | 8.44 | 0.8574 | 12.69 | 11.43 |
-| U-Net+EfficientNet-B0 | 0.7937 ± 0.2243 | 0.6997 | 0.8389 | 0.7902 | 9.79 | 0.8558 | 9.08 | 6.25 |
-| U-Net+ResNet-50 | 0.7777 ± 0.2654 | 0.6920 | 0.8319 | 0.7614 | 8.75 | 0.8539 | 7.40 | 32.52 |
+| YOLOv8s-seg | 0.7676 ± 0.2770 | 0.6817 | 0.7637 | 0.7957 | 8.85 | 0.8436 | 6.98 | 11.79 |
+| YOLO11s-seg | 0.7445 ± 0.3160 | 0.6676 | 0.7305 | 0.7777 | 8.88 | 0.8585 | 8.48 | 10.08 |
+| YOLO26s-seg | 0.7853 ± 0.2561 | 0.6987 | 0.7740 | 0.8212 | 8.44 | 0.8574 | 9.79 | 11.43 |
+| U-Net+EfficientNet-B0 | 0.7937 ± 0.2243 | 0.6997 | 0.8389 | 0.7902 | 9.79 | 0.8558 | 8.40 | 6.25 |
+| U-Net+ResNet-50 | 0.7777 ± 0.2654 | 0.6920 | 0.8319 | 0.7614 | 8.75 | 0.8539 | 6.74 | 32.52 |
 
 - U-Net satırları protokol v2 (ilk 40 epoch erken durdurma yok, sonra sabır 30). v1 (sabır 15) sonuçları
   `results/v1_gece/`, karşılaştırma `results/unet_v1_vs_v2.md`.
 - Ana modeller (YOLO11s-seg ve U-Net+EffB0) arasında hasta bazlı Wilcoxon testinde anlamlı fark yok (p = 0.89).
-- Hız ölçümleri CPU yüküne duyarlı (batch=1); ayrıntı `reports/ilerleme_raporu.md` §6.
+- Hız: beş model 2 Aralık 2026'da boş GPU'da tek oturumda ölçüldü; tekrar ölçümde ortalamalar < 0.25 ms değişti.
+  Önceki iki oturumlu ölçüm `results/efficiency_eski_iki_oturum.csv`.
 - Ayrıntılar: `results/results_table_extended.md`, `results/stats.csv`, `results/error_analysis.md`,
   `results/training_status.md`; figürler `results/figures/`.
 - İlerleme raporu: `reports/ilerleme_raporu.md` · Sunum taslağı: `reports/sunum_taslagi.md`.

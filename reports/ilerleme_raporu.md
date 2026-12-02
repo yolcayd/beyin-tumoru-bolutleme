@@ -86,22 +86,20 @@ skorlarından düşük çıkmasının bir nedenidir.
 
 | Model | Dice (tümörlü) | IoU | Precision | Recall | HD95 (px) | Hasta 3B Dice | ms/görüntü | Param. (M) |
 |---|---|---|---|---|---|---|---|---|
-| YOLOv8s-seg | 0.768 ± 0.277 | 0.682 | 0.764 | 0.796 | 8.85 | 0.844 | 9.24 | 11.79 |
-| YOLO11s-seg | 0.745 ± 0.316 | 0.668 | 0.731 | 0.778 | 8.88 | **0.859** | 11.46 | 10.08 |
-| YOLO26s-seg | 0.785 ± 0.256 | 0.699 | 0.774 | **0.821** | **8.44** | 0.857 | 12.69 | 11.43 |
-| U-Net+EfficientNet-B0 | **0.794 ± 0.224** | **0.700** | **0.839** | 0.790 | 9.79 | 0.856 | 9.08 | **6.25** |
-| U-Net+ResNet-50 | 0.778 ± 0.265 | 0.692 | 0.832 | 0.761 | 8.75 | 0.854 | **7.40** | 32.52 |
+| YOLOv8s-seg | 0.768 ± 0.277 | 0.682 | 0.764 | 0.796 | 8.85 | 0.844 | 6.98 | 11.79 |
+| YOLO11s-seg | 0.745 ± 0.316 | 0.668 | 0.731 | 0.778 | 8.88 | **0.859** | 8.48 | 10.08 |
+| YOLO26s-seg | 0.785 ± 0.256 | 0.699 | 0.774 | **0.821** | **8.44** | 0.857 | 9.79 | 11.43 |
+| U-Net+EfficientNet-B0 | **0.794 ± 0.224** | **0.700** | **0.839** | 0.790 | 9.79 | 0.856 | 8.40 | **6.25** |
+| U-Net+ResNet-50 | 0.778 ± 0.265 | 0.692 | 0.832 | 0.761 | 8.75 | 0.854 | **6.74** | 32.52 |
 
 U-Net satırları protokol v2'dir. Tüm kesitler düzeyinde Dice 0.891–0.914; tümörsüz kesitlerde yanlış pozitif oranı
 %1.1–5.7 (en yüksek U-Net+EffB0: 441 kesitin 25'i). Ayrıntılı tablo: `results/results_table_extended.md`;
 istatistik: `results/stats.csv`; hata analizi: `results/error_analysis.md`.
 
-**Hız ölçümü notu:** Süreler boş GPU'da, ısınma turundan sonra ölçüldü (YOLO'lar 2 Aralık sabahı, U-Net v2'ler
-eğitim bittikten sonra). Gece ölçümüne göre YOLO'lar 2–3 ms daha yavaş ve daha dağınık (std ≈ 3 ms; U-Net'lerde
-≈ 1.3–1.5 ms) çıktı. batch=1'de süreyi büyük ölçüde CPU tarafındaki ön/son işleme belirlediği için arka plandaki
-uygulamalar ölçümü etkiliyor ve YOLO'nun daha ağır son işlemesi bundan daha çok etkileniyor. Hız sıralaması bu
-belirsizlik içinde okunmalıdır; sunum öncesinde tüm modeller arka plan uygulamaları kapalıyken tek oturumda yeniden
-ölçülmelidir.
+**Hız ölçümü notu:** Beş modelin süresi 2 Aralık 2026 17:00'de, başka GPU işi yokken (işlemci yükü ≈ %10) tek
+oturumda art arda ölçüldü; ölçüm tekrarlandığında model ortalamaları 0.25 ms'den az değişti ve sıralama korundu
+(std 1.1–1.5 ms). Önceki iki ayrı oturumda alınan ölçüm (YOLO'lar sabah, U-Net'ler öğlen; YOLO std ≈ 3 ms)
+`results/efficiency_eski_iki_oturum.csv` dosyasında arşivlendi.
 
 Figürler (`results/figures/`): `training_curves.png`, `unet_v1_vs_v2.png`, `qualitative_grid.png`, `dice_boxplot.png`,
 `dice_vs_tumor_size.png`, `speed_accuracy.png`, `yolo_versions.png`, `unet_encoders.png`, `error_examples.png`.
@@ -141,31 +139,32 @@ etkileyebildiğinin göstergesi olarak okunmalıdır. Tam tablo: `results/unet_v
    beş büyük tümörlü kesiti (≥ 1000 px) tamamen kaçırdı (U-Net'lerde birer kesit): örnek tabanlı modelde tespit
    güveni eşiğin altında kalınca maske hiç oluşmuyor. YOLO11s'in kesit Dice'ı en düşük (33 boş tahmin) olmasına
    karşın hasta 3B Dice'ı en yüksek; hacimce baskın orta kesitleri iyi bölütlüyor.
-4. **Model boyutu çok farklı, hız farkları ölçüm belirsizliği içinde.** Modeller 7.4–12.7 ms/görüntü (≈ 79–135 FPS).
+4. **Model boyutu çok farklı, hızlar birbirine yakın.** Modeller 6.7–9.8 ms/görüntü (≈ 102–148 FPS).
    batch=1'de süreyi hesaplama değil çekirdek çağrısı ve ön/son işleme belirliyor; 32.5 M parametreli ResNet-50
-   U-Net en hızlı model. En küçük model U-Net+EffB0 (6.3 M parametre, 6.0 GFLOPs). Ölçüm koşulları için §6'daki
-   nota bakınız.
+   U-Net en hızlı model, onu YOLOv8s-seg izliyor. En küçük model U-Net+EffB0 (6.3 M parametre, 6.0 GFLOPs).
+   Ölçüm koşulları için §6'daki nota bakınız.
 5. **Eğitim süresi sonucu belirgin biçimde etkiliyor:** U-Net'lerin erken durdurulan v1 eğitimleri, v2'ye göre
    0.02–0.03 daha düşük kesit Dice'ı verdi (§6.1). Beş modelin kıyaslanmasında eğitimin yakınsamış olması, model
    farkları kadar önemli bir etken.
 
 ## 8. Literatürle konumlandırma
 
-| Çalışma | Bildirilen skor | Model / yaklaşım | Ayrım yöntemi |
+| Çalışma | Bildirilen skor | Model / yaklaşım | Ayrım / değerlendirme |
 |---|---|---|---|
-| Chen & Quan (2024) | Dice 0.918 | belirtilmemiş/doğrulanmalı | belirtilmemiş/doğrulanmalı |
-| Yadav vd. (2024) | Dice 0.939 | belirtilmemiş/doğrulanmalı | belirtilmemiş/doğrulanmalı |
-| Hang vd. (2026) | maske mAP@0.5 0.806 | belirtilmemiş/doğrulanmalı | belirtilmemiş/doğrulanmalı |
-| Asiri vd. (2023) | Dice 0.95 | belirtilmemiş/doğrulanmalı | belirtilmemiş/doğrulanmalı |
-| **Bu çalışma** | Dice 0.745–0.794 (tümörlü kesit), 0.891–0.914 (tüm kesitler), 0.844–0.859 (hasta 3B) | YOLO-seg ×3, U-Net ×2 | **hasta bazlı** %70/15/15 |
+| Buda vd. (2019), Comput. Biol. Med. 109 | Dice 0.82 (olgu başına ort.), medyan 0.85 | U-Net; kafatası çıkarma, en büyük 3B bileşen | 22 kat × 5 hasta çapraz doğrulama (hasta bazlı) |
+| Tamil Priya & Jagadeesan (2026), Front. Neurol. 17:1942005 | U-Net hasta başına Dice 0.709 (5 kat ÇD) | U-Net / ResUNet / Attention U-Net + sınıflandırıcı kapısı | hasta bazlı 5 kat ÇD; ayrıca sabit 71/17/22 hasta |
+| Chen vd. (2024), Technol. Health Care 32:183–195 | Dice 0.918 | U-Net++ + EfficientNet kodlayıcı | özette belirtilmemiş (tam metne erişilemedi) |
+| Asiri vd. (2023), Life 13(7):1449 | DSC 0.95, IoU 0.91 | ResNet-50 (sınıflandırma) + U-Net | 22 küme × 5 hasta ÇD; Dice'ın düzeyi açık değil |
+| Elsharkawy (2026), NMAHIB 15:148 | (tam metne erişilemedi) | YOLOv8 + Gold-YOLO + dinamik yılan evrişimi | doğrulanamadı |
+| **Bu çalışma** | Dice 0.745–0.794 (tümörlü kesit), 0.891–0.914 (tüm kesitler), 0.844–0.859 (hasta 3B) | YOLO-seg ×3, U-Net ×2 | **hasta bazlı** %70/15/15, tek ayrım |
 
-Notlar: (i) Yukarıdaki çalışmaların ayrım yöntemleri ve Dice'ın hangi kesitler üzerinden hesaplandığı ekip
-tarafından makalelerden doğrulanmalıdır; bu raporda tahmin yürütülmemiştir. (ii) Kesit bazlı rastgele ayrımda aynı
-hastanın komşu ve birbirine çok benzeyen kesitleri hem eğitim hem testte bulunur (hasta sızıntısı); bu skorları
-şişirebilir. (iii) Tümörsüz kesitleri "boş-boş = 1" sayarak dahil eden ortalamalar, tümörlü kesit ortalamasından
-belirgin biçimde yüksektir: bizim modellerimizde fark 0.10–0.16'dır. Doğrudan karşılaştırma bu iki fark netleşmeden
-yapılmamalıdır. Hang vd.'nin mAP@0.5 değeri YOLO doğrulama mAP50 (maske) değerlerimizle (0.78–0.80, doğrulama
-kümesi) yalnızca kabaca kıyaslanabilir.
+Notlar: (i) Künyeler 2 Aralık 2026'da yayıncı sayfaları ve Crossref kayıtlarından doğrulandı. Daha önceki taslakta
+geçen "Yadav vd. (2024, Dice 0.939)" ve "Hang vd. (2026, mAP@0.5 0.806)" bu veri setiyle eşleşen bir yayın olarak
+bulunamadığı için çıkarıldı. (ii) Kesit bazlı rastgele ayrımda aynı hastanın komşu ve birbirine çok benzeyen
+kesitleri hem eğitim hem testte bulunur (hasta sızıntısı); Tamil Priya & Jagadeesan bu sızıntının incelenen
+çalışmalarda nadiren denetlendiğini belirtiyor. (iii) Tümörsüz kesitleri "boş-boş = 1" sayarak dahil eden
+ortalamalar tümörlü kesit ortalamasından belirgin biçimde yüksektir: bizim modellerimizde fark 0.10–0.16'dır.
+Doğrudan karşılaştırma yalnızca aynı ayrım ve metrik tanımıyla anlamlıdır.
 
 ## 9. Sınırlılıklar
 
@@ -193,8 +192,10 @@ değerlendirme/hız ölçümü kodu ve birim testleri, beş modelin tam eğitimi
 eğitimi, test değerlendirmesi, istatistik, hata analizi ve figürler.
 
 **Kalan (öneri sırası):**
-1. Literatür tablosundaki dört çalışmanın ayrım yöntemlerinin ve metrik tanımlarının makalelerden doğrulanması.
-2. Beş modelin hızının arka plan uygulamaları kapalıyken tek oturumda yeniden ölçülmesi.
+1. Literatür: Buda vd. (2019), Tamil Priya ve Jagadeesan (2026), Chen vd. (2024), Asiri vd. (2023) ve Elsharkawy
+   (2026) künyeleri doğrulandı ve bildiriye eklendi. Chen vd. ile Asiri vd.'nin Dice tanımı (kesit/hasta düzeyi)
+   tam metinden doğrulanamadı; "Yadav 2024" ve "Hang 2026" bu veri setiyle eşleşecek biçimde bulunamadı.
+2. (Tamamlandı) Beş modelin hızı tek oturumda yeniden ölçüldü.
 3. Sağlamlık için ek seed'ler (ör. 3 seed). v2 U-Net'lerle birlikte ≈ 2–2.5 saat/seed sürüyor.
 4. Ekip kararı gerektiren protokol iyileştirmesi (yalnızca doğrulama kümesiyle): YOLO güven eşiğinin doğrulama
    kümesinde ayarlanması.
