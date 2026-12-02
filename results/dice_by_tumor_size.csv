@@ -1,0 +1,16 @@
+model_id,size_bin,n,dice_mean,dice_std,dice_median,n_pred_empty,dice_sem
+unet_effb0,small,45,0.4095,0.3684,0.5696,19,0.0549
+unet_effb0,medium,107,0.792,0.2035,0.8512,2,0.0197
+unet_effb0,large,88,0.8987,0.0616,0.9137,0,0.0066
+unet_resnet50,small,45,0.4673,0.3819,0.5649,15,0.0569
+unet_resnet50,medium,107,0.7728,0.2687,0.8708,7,0.026
+unet_resnet50,large,88,0.8851,0.1701,0.9392,1,0.0181
+yolo11s_seg,small,45,0.4167,0.3793,0.532,19,0.0565
+yolo11s_seg,medium,107,0.7499,0.2968,0.8749,13,0.0287
+yolo11s_seg,large,88,0.9057,0.1109,0.9287,1,0.0118
+yolo26s_seg,small,45,0.444,0.3714,0.5792,17,0.0554
+yolo26s_seg,medium,107,0.8245,0.1538,0.8623,2,0.0149
+yolo26s_seg,large,88,0.9123,0.0566,0.9261,0,0.006
+yolov8s_seg,small,45,0.456,0.3757,0.6138,17,0.056
+yolov8s_seg,medium,107,0.794,0.2347,0.8805,7,0.0227
+yolov8s_seg,large,88,0.8949,0.0693,0.9216,0,0.0074

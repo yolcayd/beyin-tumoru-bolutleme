@@ -249,3 +249,45 @@ hiçbir logda hata izi yok; her modelin 681 test tahmini mevcut. Ayrıntı: `res
    test kümesindeki tümörlerin daha küçük olmasıyla (Faz 1 notu) uyumlu.
 
 **Sonraki adım:** Faz 5 — görsel karşılaştırma ve hata analizi.
+
+## Faz 5 — Görsel karşılaştırma ve hata analizi (2026-12-02 03:05 – 03:25)
+
+**Yapılanlar** (`scripts/make_figures.py`; yalnızca hazır tahmin ve metrik dosyalarını okur, test kümesiyle
+hiçbir ayar yapılmadı). Figürler 300 dpi, Türkçe, model renkleri tüm figürlerde sabit (`common/figstyle.py`):
+- `qualitative_grid.png` — 6 kesit (U-Net+EffB0 Dice'ına göre iyi/orta/kötü ikişer, her biri farklı hastadan;
+  biri küçük tümör: TCGA_HT_A616_19991226_20, 352 px). Sütunlar: FLAIR, GT, 5 model.
+- `dice_boxplot.png` (kesit Dice + hasta 3B Dice), `dice_vs_tumor_size.png`, `speed_accuracy.png`,
+  `yolo_versions.png` (Nevin), `unet_encoders.png` (Yusuf), ek olarak `error_examples.png`.
+- `results/stats.csv`, `results/dice_by_tumor_size.csv`, `results/error_analysis.md`.
+
+**KARAR — tümör boyutu eşikleri:** küçük < 500 px ≤ orta < 2000 px ≤ büyük (256×256 kesitte; ≈ %0.8 ve %3.1 alan).
+Yuvarlak, yorumlanabilir eşikler seçildi (tertiller 895/2137 px idi). Test: 45 / 107 / 88 kesit.
+
+**KARAR — istatistik:** Wilcoxon işaretli sıra testi, iki taraflı; birincil düzey hasta 3B Dice (n = 17),
+ikincil düzey tümörlü kesit Dice (n = 240; kesitler hasta içinde bağımsız olmadığından yalnızca destekleyici).
+Her düzeyde 4 karşılaştırma için Holm düzeltmesi.
+
+| Karşılaştırma | Hasta 3B Dice p (Holm) | Kesit Dice p (Holm) |
+|---|---|---|
+| YOLO11s-seg vs U-Net+EffB0 (ana modeller) | 0.284 (0.852) | 0.049 (0.147) |
+| YOLOv8s-seg vs YOLO11s-seg | 0.145 (0.582) | 0.815 (1.0) |
+| YOLO26s-seg vs YOLO11s-seg | 0.927 (0.927) | 0.833 (1.0) |
+| U-Net+ResNet-50 vs U-Net+EffB0 | 0.353 (0.852) | 0.00005 (0.0002) |
+
+Ana modeller arasında anlamlı fark yok. Tek anlamlı sonuç kesit düzeyinde ResNet-50 lehine (138'e 86 kesitte daha
+iyi) — ortalamalar neredeyse aynı (0.757 vs 0.759) çünkü ResNet-50'nin daha çok tam kaçırması var; hasta düzeyinde
+anlamlı değil.
+
+**Bulgular (hata analizi):**
+- Tüm modellerde küçük tümörlerde Dice ≈ 0.41–0.47, orta 0.75–0.82, büyük 0.89–0.91. Küçük tümörlerin 15–19/45'i
+  tamamen kaçırılıyor. Farkı en çok orta boyut ayırıyor (YOLO26s 0.82 en iyi, YOLO11s 0.75 en kötü).
+- U-Net+EffB0'nin boş tahminlerinin %90'ı tümörün üst/alt uç kesitlerinde, medyan alan 157 px.
+- YOLO11s-seg ise 5 büyük tümörlü kesiti (≥ 1000 px; TCGA_DU_7306 ve TCGA_HT_A61A) tamamen kaçırdı — örnek
+  tabanlı modelde tespit güveni 0.25'in altında kalınca maske hiç oluşmuyor. Aynı tür kaçırma U-Net+ResNet-50'de 4,
+  YOLOv8s'de 2, YOLO26s ve U-Net+EffB0'de 0.
+- Tümörsüz kesitlerde FP oranı %1–2.
+
+**Not:** Rapor/sunum metinlerinde 'ana modeller arasında anlamlı fark yok' ifadesi kullanılmalı; sıralama tek
+seed'e dayanıyor.
+
+**Sonraki adım:** Faz 6 — ilerleme raporu, sunum taslağı, README.
