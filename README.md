@@ -96,7 +96,8 @@ Tümörlü kesitlerde kesit başına ortalama ± std; hız batch=1, FP32, NVIDIA
   Önceki iki oturumlu ölçüm `results/efficiency_eski_iki_oturum.csv`.
 - Ayrıntılar: `results/results_table_extended.md`, `results/stats.csv`, `results/error_analysis.md`,
   `results/training_status.md`; figürler `results/figures/`.
-- İlerleme raporu: `reports/ilerleme_raporu.md` · Sunum taslağı: `reports/sunum_taslagi.md`.
+- İlerleme raporu: `reports/ilerleme_raporu.md` · Sunum taslağı: `reports/sunum_taslagi.md` ·
+  Ortak bildiri taslağı (IEEE kalıbı): `reports/bildiri/bildiri_taslagi.docx` (+ `.pdf`).
 
 ## Klasör yapısı
 
@@ -108,7 +109,7 @@ scripts/      download_data, make_split, eda, smoke_test, make_budget, run_overn
 yolo_nevin_cavusoglu/, unet_yusuf_olcay_dirik/   modele özgü dönüşüm/eğitim/tahmin
 tests/        metrik ve dönüşüm birim testleri
 results/      metrik CSV'leri, tablolar, figürler (git'e girer)
-reports/      ilerleme raporu, sunum taslağı
+reports/      ilerleme raporu, sunum taslağı, bildiri/ (ortak bildiri taslağı)
 data/, runs/, predictions/, logs/   (git'e girmez)
 ```
 
