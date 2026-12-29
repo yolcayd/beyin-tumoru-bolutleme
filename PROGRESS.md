@@ -516,3 +516,19 @@ Elsharkawy 2026 (YOLOv8 tabanlı LGG bölütleme). Chen ve Elsharkawy tam metinl
 doğrulanamadı); "Yadav 2024" ve "Hang 2026" eşleşen yayın bulunamadığı için çıkarıldı.
 
 **Sonraki adım:** e-posta/ORCID; ek seed'ler; YOLO güven eşiğinin doğrulama kümesinde ayarlanması (ekip kararı).
+
+## 2026-12-29 — Faz 6: bildiri literatür karşılaştırması ve sonuç bölümü
+
+**Literatür (5 yeni kaynak, künye ve sayılar yayıncı sayfası/PDF'ten doğrulandı):** Naser & Deen 2020
+(Comput. Biol. Med., 110 LGG hastası, U-Net Dice 0.84), Alkahtani & Dardouri 2026 (Int. J. Biomed. Imaging,
+aynı Kaggle verisi, ResNet-50 U-Net Dice 0.966; ayrımın hasta bazlı olduğu belirtilmemiş), Mostafa vd. 2026
+(PLoS ONE, hasta bazlı 79/19/12, GA-U-Net + graph cut, tümörlü kesit Dice 0.913), Gündoğdu & Akın 2025 (NWSA,
+Roboflow 834 görüntü, YOLOv8s-seg/YOLOv11s-seg maske mAP50 0.980/0.986), Xiong vd. 2025 (Sensors, YOLO-BT,
+Figshare 3064 görüntü, Dice 0.926; aynı veride U-Net 0.823).
+
+**Bildiri:** Tartışma dört alt bölüme ayrıldı (bulguların yorumu, iki yaklaşımın güçlü/zayıf yönleri,
+literatürle karşılaştırma, sınırlılıklar); 10 çalışmayı karşılaştıran Çizelge VI eklendi; Sonuç bölümü YOLO-seg
+ve U-Net bulgularını ayrı ayrı bağlayacak şekilde yeniden yazıldı; Öz/Abstract ve katkılar listesine literatür
+karşılaştırması cümlesi eklendi. Kaynak sayısı 25, sayfa sayısı 7. Bizim sonuçlarımızda değişiklik yok.
+
+**Sonraki adım:** sunum ve soru-cevap dosyaları (repo dışı), teslim.
